@@ -43,12 +43,13 @@ object Scheduler {
 
     private fun prayerPi(ctx: Context, p: Prayer, kind: Int, at: Long = 0L) = pi(ctx, p.ordinal * 2 + kind, kind, p, at)
 
-    /** منبّه دقيق يعمل في وضع توفير الطاقة (Doze). */
+    /** منبّه دقيق يعمل في Doze عبر setAlarmClock، ولا يحتاج صلاحيات المنبّهات الدقيقة المقيّدة في Google Play. */
     fun exact(ctx: Context, at: Long, pi: PendingIntent) {
         val am = ctx.getSystemService(AlarmManager::class.java)
-        val ok = Build.VERSION.SDK_INT < 31 || am.canScheduleExactAlarms()
-        if (ok) am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi)
-        else am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi)
+        val open = PendingIntent.getActivity(
+            ctx, 100, Intent(ctx, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE
+        )
+        am.setAlarmClock(AlarmManager.AlarmClockInfo(at, open), pi)
     }
 
     private fun atMinute(date: LocalDate, minute: Int): Long =

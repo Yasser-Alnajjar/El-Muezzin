@@ -80,7 +80,7 @@ fun SettingsHub(s: AppSettings, open: (Page) -> Unit) {
             NavRow(Icons.Filled.BatteryChargingFull, "استثناء من توفير البطارية",
                 if (exempt) "مستثنى، تمام" else "علشان الأذان ما يتأخرش", true) {
                 if (exempt) msg = "التطبيق مستثنى من توفير البطارية بالفعل"
-                else ctx.startActivity(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:${ctx.packageName}")))
+                else ctx.startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
             }
         }
         Text("على أجهزة شاومي وأوبو: فعّل أيضاً \"التشغيل التلقائي\" من إعدادات التطبيق.",

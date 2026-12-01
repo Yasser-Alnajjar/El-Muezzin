@@ -6,12 +6,12 @@ plugins {
 
 android {
     namespace = "com.muezzin.app"
-    compileSdk = 35
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "io.github.yasseralnajjar.muezzin"
         minSdk = 26
-        targetSdk = 35
+        targetSdk = 36
         versionCode = (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInt()
         versionName = "1.0." + (System.getenv("GITHUB_RUN_NUMBER") ?: "0")
     }
@@ -44,6 +44,7 @@ android {
     }
     kotlinOptions { jvmTarget = "17" }
     buildFeatures { compose = true }
+    bundle { language { enableSplit = false } }
     androidResources { noCompress += listOf("mp3", "ogg", "m4a") }
 }
 
