@@ -16,11 +16,14 @@ enum class AlertMode(val ar: String) { ADHAN("أذان"), VIBRATE("اهتزاز"
 
 enum class ThemeMode(val ar: String) { LIGHT("فاتح"), DARK("داكن"), SYSTEM("حسب النظام") }
 
+/** التذكير الافتراضي قبل الأذان بالدقائق، والمستخدم يقدر يقفله. */
+const val DEFAULT_REMINDER = 15
+
 data class PrayerSettings(
     val mode: AlertMode = AlertMode.ADHAN,
     val offset: Int = 0,           // تعديل الوقت بالدقائق
     val sound: String = Sounds.DEFAULT, // builtin:<file> | custom:<file> | system
-    val reminder: Int = 0          // دقائق قبل الأذان (0 = بدون تذكير)
+    val reminder: Int = DEFAULT_REMINDER // دقائق قبل الأذان (0 = بدون تذكير)
 )
 
 data class AppSettings(
@@ -93,7 +96,7 @@ class Store(context: Context) {
             prayers = Prayer.values().associateWith {
                 val mode = p[K.mode(it)]?.let { m -> runCatching { AlertMode.valueOf(m) }.getOrNull() }
                     ?: if (p[K.on(it)] == false) AlertMode.SILENT else AlertMode.ADHAN
-                PrayerSettings(mode, p[K.off(it)] ?: 0, Sounds.normalize(p[K.snd(it)]), p[K.rem(it)] ?: 0)
+                PrayerSettings(mode, p[K.off(it)] ?: 0, Sounds.normalize(p[K.snd(it)]), p[K.rem(it)] ?: DEFAULT_REMINDER)
             },
             theme = p[K.theme]?.let { runCatching { ThemeMode.valueOf(it) }.getOrNull() } ?: d.theme,
             bar = p[K.bar] ?: d.bar,

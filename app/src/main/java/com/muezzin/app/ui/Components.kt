@@ -16,6 +16,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.PathMeasure
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -98,7 +102,7 @@ fun Segmented(
 fun Toggle(checked: Boolean, onChange: (Boolean) -> Unit) = Switch(
     checked = checked, onCheckedChange = onChange,
     colors = SwitchDefaults.colors(
-        checkedThumbColor = Color.White, checkedTrackColor = P.accent, checkedBorderColor = P.accent,
+        checkedThumbColor = P.on, checkedTrackColor = P.accent, checkedBorderColor = P.accent,
         uncheckedThumbColor = Color.White, uncheckedTrackColor = P.track, uncheckedBorderColor = P.track
     )
 )
@@ -228,3 +232,51 @@ fun Chip(text: String, selected: Boolean, modifier: Modifier = Modifier, onClick
 
 fun Modifier.outlineIf(on: Boolean, color: Color, radius: Dp) =
     if (on) this.border(2.dp, color, RoundedCornerShape(radius)) else this
+
+/** خلفية الليل: تدرج أزرق ونجوم صغيرة في الوضع الداكن، ولون سادة في الفاتح. */
+@Composable
+fun NightSky(modifier: Modifier = Modifier) {
+    val p = P
+    Canvas(modifier) {
+        if (!p.dark) { drawRect(p.bg); return@Canvas }
+        drawRect(
+            Brush.radialGradient(
+                listOf(Color(0xFF1B2468), p.bg),
+                center = Offset(size.width / 2, 0f), radius = size.width * 1.15f
+            )
+        )
+        val k = size.width / 390f
+        for (i in 0 until 26) {
+            val x = ((i * 97) % 390) * k
+            val y = ((i * 53) % 330) * k
+            val r = (if (i % 4 == 0) 1.6f else 1f) * k * 1.4f
+            drawCircle(Color.White.copy(alpha = 0.3f + (i % 5) * 0.12f), r, Offset(x, y))
+        }
+    }
+}
+
+/** قوس الشمس: يبدأ من اليمين، والنقطة تقف عند نسبة التقدم. */
+@Composable
+fun SunArc(progress: Float, modifier: Modifier = Modifier) {
+    val p = P
+    Canvas(modifier) {
+        val w = size.width
+        val base = size.height - 10.dp.toPx()
+        val peak = base - (base * 0.78f)
+        val path = Path().apply {
+            moveTo(w, base)
+            quadraticBezierTo(w / 2, peak - (base - peak), 0f, base)
+        }
+        val sw = 3.dp.toPx()
+        drawLine(p.line, Offset(0f, base), Offset(w, base), strokeWidth = 1.dp.toPx())
+        drawPath(path, p.muted.copy(alpha = 0.4f), style = Stroke(2.dp.toPx(), cap = StrokeCap.Round,
+            pathEffect = PathEffect.dashPathEffect(floatArrayOf(2.dp.toPx(), 6.dp.toPx()))))
+        val m = PathMeasure().apply { setPath(path, false) }
+        val seg = Path()
+        m.getSegment(0f, m.length * progress, seg, true)
+        drawPath(seg, p.accent, style = Stroke(sw, cap = StrokeCap.Round))
+        val pos = m.getPosition(m.length * progress)
+        drawCircle(p.accent.copy(alpha = 0.3f), 15.dp.toPx(), pos, style = Stroke(1.dp.toPx()))
+        drawCircle(p.accent, 9.dp.toPx(), pos)
+    }
+}

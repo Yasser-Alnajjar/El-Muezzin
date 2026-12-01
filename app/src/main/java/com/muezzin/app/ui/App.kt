@@ -76,7 +76,9 @@ fun App(store: Store, s: AppSettings) {
             }
         }
     ) { pad ->
-        Box(Modifier.fillMaxSize().background(P.bg).padding(pad)) {
+        Box(Modifier.fillMaxSize()) {
+            NightSky(Modifier.fillMaxSize())
+            Box(Modifier.fillMaxSize().padding(pad)) {
             when (page) {
                 Page.LOCATION -> LocationPage(s, store, back)
                 Page.ADHAN -> AdhanPage(s, store, back, open)
@@ -90,6 +92,7 @@ fun App(store: Store, s: AppSettings) {
                     Tab.CALENDAR -> CalendarScreen(s, open)
                     Tab.SETTINGS -> SettingsHub(s, open)
                 }
+            }
             }
         }
     }

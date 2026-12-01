@@ -13,7 +13,7 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
 import com.muezzin.app.ThemeMode
 
-/** ألوان التصميم (كحلي بنفسجي + بنفسجي #6D4DF6). */
+/** ألوان التصميم رقم ٢: أزرق ليلي وذهبي. */
 data class Palette(
     val dark: Boolean,
     val bg: Color,
@@ -37,22 +37,22 @@ data class Palette(
 
 val DarkPalette = Palette(
     dark = true,
-    bg = Color(0xFF0E0C21), card = Color(0xFF181633), card2 = Color(0xFF232048),
-    track = Color(0xFF2E2A5C), line = Color(0xFF232048),
-    text = Color(0xFFF5F3FF), muted = Color(0xFFA9A6C8),
-    accent = Color(0xFF6D4DF6), accentText = Color(0xFF9D8DF1), ring = Color(0xFF9D8DF1),
-    on = Color.White, done = Color(0xFF8F7DF0),
+    bg = Color(0xFF0A0F2E), card = Color(0xFF131A4A), card2 = Color(0xFF1B2362),
+    track = Color(0xFF2A3375), line = Color(0xFF283070),
+    text = Color(0xFFEEF0FF), muted = Color(0xFF9AA3D6),
+    accent = Color(0xFFF2C969), accentText = Color(0xFFF2C969), ring = Color(0xFFF2C969),
+    on = Color(0xFF1B1500), done = Color(0xFFF2C969),
     ok = Color(0xFF6EE7B7), okBg = Color(0x246EE7B7), danger = Color(0xFFF07A8A),
-    nav = Color(0xFF0A091A), north = Color(0xFFF07A8A)
+    nav = Color(0xFF080C26), north = Color(0xFFF07A8A)
 )
 
 val LightPalette = Palette(
     dark = false,
-    bg = Color(0xFFF7F5FF), card = Color.White, card2 = Color(0xFFEEEAFF),
-    track = Color(0xFFE6E0FF), line = Color(0xFFEEEAFF),
-    text = Color(0xFF1A1740), muted = Color(0xFF5E5A80),
-    accent = Color(0xFF6D4DF6), accentText = Color(0xFF5B3EE0), ring = Color(0xFF6D4DF6),
-    on = Color.White, done = Color(0xFF8F7DF0),
+    bg = Color(0xFFF4F5FC), card = Color.White, card2 = Color(0xFFE9ECFA),
+    track = Color(0xFFD9DEF5), line = Color(0xFFE3E6F7),
+    text = Color(0xFF141B4D), muted = Color(0xFF5B6490),
+    accent = Color(0xFFD9A92F), accentText = Color(0xFF8A6612), ring = Color(0xFFD9A92F),
+    on = Color(0xFF1B1500), done = Color(0xFFD9A92F),
     ok = Color(0xFF0B7A53), okBg = Color(0x1A0B7A53), danger = Color(0xFFC2334A),
     nav = Color.White, north = Color(0xFFC2334A)
 )

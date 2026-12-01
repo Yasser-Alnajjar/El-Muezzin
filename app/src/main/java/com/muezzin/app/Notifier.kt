@@ -5,7 +5,10 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
+import android.content.ContentResolver
 import android.content.Intent
+import android.media.AudioAttributes
+import android.net.Uri
 import android.os.SystemClock
 import android.view.View
 import android.widget.RemoteViews
@@ -17,6 +20,7 @@ object Notifier {
     const val CH_VIBRATE = "prayer_vibrate"
     const val CH_SILENT = "prayer_silent"
     const val CH_REMINDER = "reminder"
+    const val CH_PRAYER_REMINDER = "prayer_reminder"
     const val CH_BAR = "bar"
 
     const val ID_ADHAN = 1
@@ -42,6 +46,15 @@ object Notifier {
                     setSound(null, null); enableVibration(false)
                 },
                 NotificationChannel(CH_REMINDER, "التذكيرات", NotificationManager.IMPORTANCE_DEFAULT),
+                NotificationChannel(CH_PRAYER_REMINDER, "اقترب موعد الأذان", NotificationManager.IMPORTANCE_HIGH).apply {
+                    setSound(
+                        Uri.parse("${ContentResolver.SCHEME_ANDROID_RESOURCE}://${ctx.packageName}/${R.raw.reminder_soon}"),
+                        AudioAttributes.Builder()
+                            .setUsage(AudioAttributes.USAGE_NOTIFICATION)
+                            .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build()
+                    )
+                    enableVibration(false)
+                },
                 NotificationChannel(CH_BAR, "شريط المواقيت الثابت", NotificationManager.IMPORTANCE_LOW).apply {
                     setSound(null, null); enableVibration(false); setShowBadge(false)
                 }
@@ -86,7 +99,7 @@ object Notifier {
 
     fun reminder(ctx: Context, p: Prayer, minutes: Int) = post(
         ctx, 200 + p.ordinal,
-        base(ctx, CH_REMINDER)
+        base(ctx, CH_PRAYER_REMINDER)
             .setContentTitle("اقترب موعد صلاة ${p.ar}")
             .setContentText("بعد ${Fmt.ar(minutes)} دقيقة")
             .setAutoCancel(true)

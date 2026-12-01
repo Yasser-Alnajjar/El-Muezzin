@@ -1,6 +1,7 @@
 package com.muezzin.app.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -49,7 +50,8 @@ fun TimesScreen(s: AppSettings, open: (Page) -> Unit) {
         if (weekly) {
             PageHeader("جدول الأسبوع", "${s.place}، ${Fmt.ar(today.dayOfMonth)} – ${Fmt.greg(today.plusDays(6))}")
         } else {
-            Text(PrayerCalc.hijri(today, s.hijriAdjust), fontSize = 20.sp, fontWeight = FontWeight.Bold, color = P.accentText)
+            Text(PrayerCalc.hijri(today, s.hijriAdjust), fontSize = 26.sp, fontWeight = FontWeight.Bold,
+                fontFamily = FontFamily.Serif, color = P.accentText)
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 4.dp)) {
                 Icon(Icons.Filled.LocationOn, null, Modifier.size(14.dp), tint = P.muted)
                 Spacer(Modifier.width(4.dp))
@@ -71,20 +73,19 @@ private fun Today(s: AppSettings, now: Long) {
     val day = remember(s, today) { PrayerCalc.day(s, today) }
     val next = remember(s, now / 60_000) { PrayerCalc.next(s, now) }
 
-    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-        Ring(next.progress(now), 216.dp, 14.dp) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text("الصلاة القادمة", fontSize = 14.sp, color = P.accentText, fontWeight = FontWeight.Medium)
-                Text(next.prayer.ar, fontSize = 40.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Serif)
-                Text(Fmt.time(next.time), fontSize = 16.sp, color = P.muted)
-                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-                    Text(Fmt.countdown(next.time - now), fontSize = 24.sp, fontWeight = FontWeight.Medium,
-                        modifier = Modifier.padding(top = 4.dp))
-                }
+    Column(Modifier.fillMaxWidth().padding(top = 8.dp)) {
+        Text("الصلاة القادمة", fontSize = 14.sp, color = P.accentText, fontWeight = FontWeight.Bold)
+        Text(next.prayer.ar, fontSize = 80.sp, lineHeight = 84.sp, fontWeight = FontWeight.Bold,
+            fontFamily = FontFamily.Serif, color = P.text)
+        Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            Text(Fmt.time(next.time), fontSize = 22.sp, color = P.muted)
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                Text(Fmt.countdown(next.time - now), fontSize = 30.sp, fontWeight = FontWeight.Bold, color = P.accentText)
             }
         }
+        SunArc(next.progress(now), Modifier.fillMaxWidth().height(80.dp).padding(top = 8.dp))
     }
-    Spacer(Modifier.height(14.dp))
+    Spacer(Modifier.height(10.dp))
 
     val rows = listOf<Triple<String, Long, Prayer?>>(
         Triple("الفجر", day.times.getValue(Prayer.FAJR), Prayer.FAJR),
@@ -113,11 +114,12 @@ private fun Today(s: AppSettings, now: Long) {
                     }
                     val tint = when { isNext -> P.on; done -> P.done; else -> P.accentText }
                     Column(
-                        Modifier.weight(1f).clip(RoundedCornerShape(18.dp)).background(bg).padding(14.dp),
+                        Modifier.weight(1f).clip(RoundedCornerShape(22.dp)).background(bg)
+                            .then(if (isNext) Modifier else Modifier.border(1.dp, P.line, RoundedCornerShape(22.dp))).padding(14.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(name, Modifier.weight(1f), fontSize = 15.sp, color = fg,
+                            Text(name, Modifier.weight(1f), fontSize = 18.sp, color = fg, fontFamily = FontFamily.Serif,
                                 fontWeight = if (isNext) FontWeight.Bold else FontWeight.Normal)
                             Icon(icon, null, Modifier.size(18.dp), tint = tint)
                         }
