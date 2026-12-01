@@ -49,7 +49,16 @@ object Scheduler {
         val open = PendingIntent.getActivity(
             ctx, 100, Intent(ctx, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE
         )
-        am.setAlarmClock(AlarmManager.AlarmClockInfo(at, open), pi)
+        alarmClock(am, at, open, pi)
+    }
+
+    /** لو النظام رفض المنبّه الدقيق ما نوقعش التطبيق؛ نرجع لمنبّه تقريبي. */
+    private fun alarmClock(am: AlarmManager, at: Long, open: PendingIntent, pi: PendingIntent) {
+        try {
+            am.setAlarmClock(AlarmManager.AlarmClockInfo(at, open), pi)
+        } catch (e: SecurityException) {
+            am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi)
+        }
     }
 
     private fun atMinute(date: LocalDate, minute: Int): Long =
@@ -78,7 +87,7 @@ object Scheduler {
                 // الأذان والاهتزاز: setAlarmClock هو الأدق ولا يحتاج صلاحية خاصة
                 val timed = prayerPi(ctx, p, KIND_PRAYER, it)
                 if (ps.mode == AlertMode.SILENT) exact(ctx, it, timed)
-                else am.setAlarmClock(AlarmManager.AlarmClockInfo(it, open), timed)
+                else alarmClock(am, it, open, timed)
             }
             if (ps.reminder > 0) {
                 times.map { it - ps.reminder * 60_000L }.firstOrNull { it > now }
