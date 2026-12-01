@@ -141,7 +141,7 @@ fun LocationPage(s: AppSettings, store: Store, back: () -> Unit) {
             SectionLabel("تعديل المواقيت بالدقائق")
             Prayer.values().forEach { p ->
                 val v = s.prayers.getValue(p).offset
-                Stepper(p.ar, if (v == 0) "٠" else Fmt.ar((if (v > 0) "+" else "") + "$v د"),
+                Stepper(p.ar, if (v == 0) "٠ د" else Fmt.ar((if (v > 0) "+" else "") + "$v د"),
                     if (v == 0) P.muted else P.accentText,
                     onMinus = { scope.launch { store.setOffset(p, v - 1) } },
                     onPlus = { scope.launch { store.setOffset(p, v + 1) } })
@@ -149,7 +149,7 @@ fun LocationPage(s: AppSettings, store: Store, back: () -> Unit) {
         }
         Panel(gap = 4.dp) {
             SectionLabel("التاريخ الهجري")
-            Stepper(PrayerCalc.hijriShort(java.time.LocalDate.now(), s.hijriAdjust), Fmt.ar(s.hijriAdjust),
+            Stepper(PrayerCalc.hijriShort(java.time.LocalDate.now(), s.hijriAdjust), Fmt.ar("${s.hijriAdjust} يوم"),
                 onMinus = { scope.launch { store.setHijri(s.hijriAdjust - 1) } },
                 onPlus = { scope.launch { store.setHijri(s.hijriAdjust + 1) } })
             Text("لمطابقة رؤية الهلال في مصر (± يومين).", fontSize = 12.sp, color = P.muted)
@@ -157,8 +157,9 @@ fun LocationPage(s: AppSettings, store: Store, back: () -> Unit) {
     }
 
     when (dialog) {
-        "city" -> PickerDialog("اختر المدينة", Cities.all.map { it.name to it.name }, if (s.useGps) "" else s.place,
-            onPick = { n -> Cities.all.first { it.name == n }.let { c -> scope.launch { store.setLocation(false, c.lat, c.lon, c.name) } }; dialog = null },
+        "city" -> CityPickerDialog(
+            current = if (s.useGps) "" else s.place,
+            onPick = { place, lat, lon -> scope.launch { store.setLocation(false, lat, lon, place) }; dialog = null },
             onDismiss = { dialog = null })
         "method" -> PickerDialog("طريقة الحساب", PrayerCalc.methods, s.method,
             onPick = { scope.launch { store.set(Store.K.method, it) }; dialog = null }, onDismiss = { dialog = null })
@@ -529,5 +530,94 @@ fun PickerDialog(
             }
         },
         confirmButton = { TextButton(onClick = onDismiss) { Text("إغلاق", color = P.accentText) } }
+    )
+}
+
+/**
+ * اختيار المكان على خطوتين: المحافظة ثم المركز/الحي، مع بحث في كل المراكز.
+ * المراكز تأخذ إحداثيات عاصمة المحافظة.
+ */
+@Composable
+fun CityPickerDialog(current: String, onPick: (String, Double, Double) -> Unit, onDismiss: () -> Unit) {
+    val ctx = LocalContext.current
+    val egypt = remember { Cities.egypt(ctx) }
+    var gov by remember { mutableStateOf<Governorate?>(null) }
+    var abroad by remember { mutableStateOf(false) }
+    var query by remember { mutableStateOf("") }
+
+    data class Row(val label: String, val sub: String?, val chevron: Boolean, val action: () -> Unit)
+
+    val q = query.trim()
+    val rows: List<Row> = when {
+        q.isNotEmpty() -> {
+            // المحافظة أولاً لو تطابقت، ثم الأعلى درجة؛ بحث بالعربي أو الإنجليزي وبجزء من الكلمة
+            val found = mutableListOf<Pair<Int, Row>>()
+            egypt.forEach { g ->
+                Cities.score(q, g.name, g.en).takeIf { it > 0 }?.let {
+                    found += (it + 10) to Row(g.name, "المحافظة · ${g.en.substringBefore('|')}", false) { onPick(g.name, g.lat, g.lon) }
+                }
+                g.centers.forEach { c ->
+                    Cities.score(q, c.name, c.en).takeIf { it > 0 }?.let {
+                        found += it to Row(c.name, "${g.name} · ${c.en}", false) { onPick("${c.name}، ${g.name}", g.lat, g.lon) }
+                    }
+                }
+            }
+            Cities.abroad.forEach { c ->
+                Cities.score(q, c.name, c.en).takeIf { it > 0 }?.let {
+                    found += it to Row(c.name, "خارج مصر · ${c.en.substringBefore('|')}", false) { onPick(c.name, c.lat, c.lon) }
+                }
+            }
+            found.sortedByDescending { it.first }.map { it.second }.take(80)
+        }
+        abroad -> Cities.abroad.map { c -> Row(c.name, null, false) { onPick(c.name, c.lat, c.lon) } }
+        gov != null -> {
+            val g = gov!!
+            listOf(Row("${g.name} (عاصمة المحافظة)", null, false) { onPick(g.name, g.lat, g.lon) }) +
+                g.centers.map { c -> Row(c.name, c.en, false) { onPick("${c.name}، ${g.name}", g.lat, g.lon) } }
+        }
+        else -> egypt.map { g -> Row(g.name, Fmt.ar("${g.centers.size} مركز وحي"), true) { gov = g } } +
+            Row("خارج مصر", Fmt.ar("${Cities.abroad.size} مدينة"), true) { abroad = true }
+    }
+    val title = when { q.isNotEmpty() -> "نتائج البحث"; abroad -> "خارج مصر"; gov != null -> gov!!.name; else -> "اختر المحافظة" }
+    val inner = gov != null || abroad
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = P.card,
+        title = { Text(title) },
+        text = {
+            Column {
+                OutlinedTextField(
+                    value = query, onValueChange = { query = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    placeholder = { Text("ابحث بالعربي أو English") },
+                    leadingIcon = { Icon(Icons.Filled.Search, null) },
+                    singleLine = true,
+                    shape = RoundedCornerShape(14.dp)
+                )
+                Spacer(Modifier.height(8.dp))
+                if (rows.isEmpty()) Text("لا توجد نتائج", color = P.muted, modifier = Modifier.padding(8.dp))
+                LazyColumn(Modifier.heightIn(max = 420.dp)) {
+                    items(rows) { r ->
+                        val selected = r.label == current || current.startsWith(r.label + "،")
+                        Row(
+                            Modifier.fillMaxWidth().clickable(onClick = r.action).padding(vertical = 12.dp, horizontal = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(Modifier.weight(1f)) {
+                                Text(r.label, fontSize = 16.sp, color = if (selected) P.accentText else P.text,
+                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal)
+                                if (r.sub != null) Text(r.sub, fontSize = 12.sp, color = P.muted)
+                            }
+                            if (r.chevron) Icon(Icons.Filled.ChevronLeft, null, tint = P.muted)
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text("إغلاق", color = P.accentText) } },
+        dismissButton = if (inner && q.isEmpty()) {
+            { TextButton(onClick = { gov = null; abroad = false }) { Text("رجوع", color = P.muted) } }
+        } else null
     )
 }

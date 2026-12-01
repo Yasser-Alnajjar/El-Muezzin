@@ -1,30 +1,76 @@
 package com.muezzin.app
 
-data class City(val name: String, val lat: Double, val lon: Double)
+import android.content.Context
+import org.json.JSONArray
+
+data class City(val name: String, val en: String, val lat: Double, val lon: Double)
+
+data class Center(val name: String, val en: String)
+
+/** محافظة مصرية ومراكزها/أحياؤها. كل المراكز تأخذ إحداثيات عاصمة المحافظة. */
+data class Governorate(val name: String, val en: String, val lat: Double, val lon: Double, val centers: List<Center>)
 
 object Cities {
-    val all = listOf(
-        City("القاهرة", 30.0444, 31.2357), City("الجيزة", 30.0131, 31.2089),
-        City("الإسكندرية", 31.2001, 29.9187), City("بورسعيد", 31.2653, 32.3019),
-        City("السويس", 29.9668, 32.5498), City("الإسماعيلية", 30.5965, 32.2715),
-        City("دمياط", 31.4165, 31.8133), City("المنصورة", 31.0409, 31.3785),
-        City("الزقازيق", 30.5877, 31.5020), City("طنطا", 30.7865, 31.0004),
-        City("شبين الكوم", 30.5594, 31.0112), City("بنها", 30.4660, 31.1848),
-        City("كفر الشيخ", 31.1107, 30.9388), City("دمنهور", 31.0341, 30.4682),
-        City("الفيوم", 29.3084, 30.8428), City("بني سويف", 29.0661, 31.0994),
-        City("المنيا", 28.1099, 30.7503), City("أسيوط", 27.1809, 31.1837),
-        City("سوهاج", 26.5591, 31.6957), City("قنا", 26.1551, 32.7160),
-        City("الأقصر", 25.6872, 32.6396), City("أسوان", 24.0889, 32.8998),
-        City("الغردقة", 27.2579, 33.8116), City("شرم الشيخ", 27.9158, 34.3300),
-        City("مرسى مطروح", 31.3543, 27.2373), City("العريش", 31.1316, 33.7984),
-        City("الطور", 28.2417, 33.6222), City("الوادي الجديد (الخارجة)", 25.4514, 30.5464),
-        City("مكة المكرمة", 21.3891, 39.8579), City("المدينة المنورة", 24.4686, 39.6142),
-        City("الرياض", 24.7136, 46.6753), City("جدة", 21.5433, 39.1728),
-        City("دبي", 25.2048, 55.2708), City("الكويت", 29.3759, 47.9774),
-        City("الدوحة", 25.2854, 51.5310), City("عمّان", 31.9454, 35.9284),
-        City("القدس", 31.7683, 35.2137), City("بغداد", 33.3152, 44.3661),
-        City("الخرطوم", 15.5007, 32.5599), City("طرابلس", 32.8872, 13.1913),
-        City("تونس", 36.8065, 10.1815), City("الجزائر", 36.7538, 3.0588),
-        City("الدار البيضاء", 33.5731, -7.5898), City("إسطنبول", 41.0082, 28.9784)
+    /** مدن خارج مصر. */
+    val abroad = listOf(
+        City("مكة المكرمة", "Makkah|Mecca", 21.3891, 39.8579), City("المدينة المنورة", "Madinah|Medina", 24.4686, 39.6142),
+        City("الرياض", "Riyadh", 24.7136, 46.6753), City("جدة", "Jeddah", 21.5433, 39.1728),
+        City("دبي", "Dubai", 25.2048, 55.2708), City("الكويت", "Kuwait", 29.3759, 47.9774),
+        City("الدوحة", "Doha", 25.2854, 51.5310), City("عمّان", "Amman", 31.9454, 35.9284),
+        City("القدس", "Jerusalem|Al-Quds", 31.7683, 35.2137), City("بغداد", "Baghdad", 33.3152, 44.3661),
+        City("الخرطوم", "Khartoum", 15.5007, 32.5599), City("طرابلس", "Tripoli", 32.8872, 13.1913),
+        City("تونس", "Tunis", 36.8065, 10.1815), City("الجزائر", "Algiers", 36.7538, 3.0588),
+        City("الدار البيضاء", "Casablanca", 33.5731, -7.5898), City("إسطنبول", "Istanbul", 41.0082, 28.9784)
     )
+
+    /** توحيد الحروف للبحث: الهمزات، التاء المربوطة، الألف المقصورة، التشكيل، وحالة الأحرف الإنجليزية. */
+    fun norm(s: String): String = buildString {
+        s.lowercase().forEach { ch ->
+            when (ch) {
+                'أ', 'إ', 'آ', 'ٱ' -> append('ا')
+                'ة' -> append('ه')
+                'ى' -> append('ي')
+                'ؤ' -> append('و')
+                'ئ' -> append('ي')
+                '-', '_', '\'' -> append(' ')
+                in 'ً'..'ْ', 'ـ' -> {}
+                else -> append(ch)
+            }
+        }
+    }.replace(Regex("\\s+"), " ").trim()
+
+    /**
+     * درجة المطابقة (0 = لا تطابق). يكفي جزء من الكلمة، وكل كلمة في البحث تُطابَق لوحدها:
+     * "منص" أو "mans" أو "مركز منص" كلها تجد "مركز المنصورة".
+     * بداية كلمة أعلى من منتصفها، والاسم الذي يبدأ بالبحث أعلى من الكل.
+     */
+    fun score(query: String, ar: String, en: String): Int {
+        val tokens = norm(query).split(' ').filter { it.isNotEmpty() }
+        if (tokens.isEmpty()) return 0
+        return (listOf(ar) + en.split('|')).maxOf { name ->
+            val n = norm(name)
+            val words = n.split(' ')
+            if (tokens.all { t -> n.contains(t) }) {
+                var s = 1
+                if (tokens.all { t -> words.any { w -> w.startsWith(t) || w.removePrefix("ال").startsWith(t) } }) s = 2
+                if (n.startsWith(tokens.first()) || n.removePrefix("ال").startsWith(tokens.first())) s = 3
+                s
+            } else 0
+        }
+    }
+
+    @Volatile private var egyptCache: List<Governorate>? = null
+
+    /** المحافظات والمراكز من assets/egypt.json (مولّد بـ tools/egypt_cities.py). */
+    fun egypt(ctx: Context): List<Governorate> = egyptCache ?: runCatching {
+        val arr = JSONArray(ctx.assets.open("egypt.json").bufferedReader().use { it.readText() })
+        List(arr.length()) { i ->
+            val o = arr.getJSONObject(i)
+            val c = o.getJSONArray("c")
+            Governorate(
+                o.getString("n"), o.optString("e"), o.getDouble("lat"), o.getDouble("lon"),
+                List(c.length()) { j -> c.getJSONArray(j).let { Center(it.getString(0), it.optString(1)) } }
+            )
+        }
+    }.getOrDefault(emptyList()).also { egyptCache = it }
 }
