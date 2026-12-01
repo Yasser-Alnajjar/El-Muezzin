@@ -66,7 +66,7 @@ class AdhanService : Service() {
 
     private fun play(soundId: String) {
         val attrs = AudioAttributes.Builder()
-            .setUsage(AudioAttributes.USAGE_ALARM)
+            .setUsage(AudioAttributes.USAGE_MEDIA)
             .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build()
         fun tryPlay(id: String): Boolean = runCatching {
             val mp = MediaPlayer()

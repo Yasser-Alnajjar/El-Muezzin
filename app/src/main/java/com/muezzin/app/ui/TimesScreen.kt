@@ -70,14 +70,7 @@ private fun Today(s: AppSettings, now: Long) {
     val today = PrayerCalc.dateOf(now)
     val day = remember(s, today) { PrayerCalc.day(s, today) }
     val next = remember(s, now / 60_000) { PrayerCalc.next(s, now) }
-    val passed = day.times.values.count { it <= now }
 
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Dashes(passed, 5, Modifier.weight(1f))
-        Spacer(Modifier.width(12.dp))
-        Text("${Fmt.ar(passed)} من ٥", fontSize = 14.sp, color = P.muted)
-    }
-    Spacer(Modifier.height(14.dp))
     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
         Ring(next.progress(now), 216.dp, 14.dp) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -101,30 +94,36 @@ private fun Today(s: AppSettings, now: Long) {
         Triple("المغرب", day.times.getValue(Prayer.MAGHRIB), Prayer.MAGHRIB),
         Triple("العشاء", day.times.getValue(Prayer.ISHA), Prayer.ISHA)
     )
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        rows.forEach { (name, t, p) ->
-            val isNext = p != null && p == next.prayer && t == next.time
-            val done = t <= now
-            val bg = if (isNext) P.accent else P.card
-            val fg = when { isNext -> P.on; done -> P.muted; else -> P.text }
-            val icon = when {
-                done -> Icons.Filled.Check
-                p == null -> Icons.Filled.WbSunny
-                else -> when (s.prayers.getValue(p).mode) {
-                    AlertMode.ADHAN -> Icons.Filled.NotificationsActive
-                    AlertMode.VIBRATE -> Icons.Filled.Vibration
-                    AlertMode.SILENT -> Icons.Filled.NotificationsOff
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        rows.chunked(2).forEach { pair ->
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                pair.forEach { (name, t, p) ->
+                    val isNext = p != null && p == next.prayer && t == next.time
+                    val done = t <= now
+                    val bg = if (isNext) P.accent else P.card
+                    val fg = when { isNext -> P.on; done -> P.muted; else -> P.text }
+                    val icon = when {
+                        done -> Icons.Filled.Check
+                        p == null -> Icons.Filled.WbSunny
+                        else -> when (s.prayers.getValue(p).mode) {
+                            AlertMode.ADHAN -> Icons.Filled.NotificationsActive
+                            AlertMode.VIBRATE -> Icons.Filled.Vibration
+                            AlertMode.SILENT -> Icons.Filled.NotificationsOff
+                        }
+                    }
+                    val tint = when { isNext -> P.on; done -> P.done; else -> P.accentText }
+                    Column(
+                        Modifier.weight(1f).clip(RoundedCornerShape(18.dp)).background(bg).padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(name, Modifier.weight(1f), fontSize = 15.sp, color = fg,
+                                fontWeight = if (isNext) FontWeight.Bold else FontWeight.Normal)
+                            Icon(icon, null, Modifier.size(18.dp), tint = tint)
+                        }
+                        Text(Fmt.time(t), fontSize = 20.sp, color = fg, fontWeight = FontWeight.Bold)
+                    }
                 }
-            }
-            val tint = when { isNext -> P.on; done -> P.done; else -> P.accentText }
-            Row(
-                Modifier.fillMaxWidth().height(46.dp).clip(RoundedCornerShape(16.dp)).background(bg).padding(horizontal = 16.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Icon(icon, null, Modifier.size(18.dp), tint = tint)
-                Spacer(Modifier.width(10.dp))
-                Text(name, Modifier.weight(1f), fontSize = 16.sp, color = fg, fontWeight = if (isNext) FontWeight.Bold else FontWeight.Normal)
-                Text(Fmt.time(t), fontSize = 16.sp, color = fg, fontWeight = if (isNext) FontWeight.Bold else FontWeight.Normal)
             }
         }
     }

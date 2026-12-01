@@ -94,7 +94,7 @@ object PrayerCalc {
     data class H(val y: Int, val m: Int, val d: Int)
 
     val hijriMonths = listOf(
-        "محرم", "صفر", "ربيع الأول", "ربيع الآخر", "جمادى الأولى", "جمادى الآخرة",
+        "محرم", "صفر", "ربيع الأول", "ربيع الآخر", "جمادى الأولى", "جمادى الآخر",
         "رجب", "شعبان", "رمضان", "شوال", "ذو القعدة", "ذو الحجة"
     )
 
@@ -108,7 +108,7 @@ object PrayerCalc {
         return Fmt.ar("${x.d} ${hijriMonths[x.m - 1]} ${x.y}")
     }
 
-    /** "الثلاثاء ٢١ جمادى الآخرة ١٤٤٨ هـ" */
+    /** "الثلاثاء ٢١ جمادى الآخر ١٤٤٨ هـ" */
     fun hijri(date: LocalDate, adjust: Int): String =
         "${Fmt.weekday(date)} ${hijriShort(date, adjust)} هـ"
 

@@ -6,6 +6,9 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.os.SystemClock
+import android.view.View
+import android.widget.RemoteViews
 import androidx.core.app.NotificationCompat
 import java.time.LocalDate
 
@@ -132,19 +135,42 @@ object Notifier {
         val next = PrayerCalc.next(s, now)
         val today = LocalDate.now()
         val day = PrayerCalc.day(s, today)
-        val line = Prayer.values().joinToString("، ") { "${it.ar} ${Fmt.time(day.times.getValue(it), false)}" }
-        val sub = "${PrayerCalc.hijriShort(today, s.hijriAdjust)}، ${s.place}"
+        val sub = "${PrayerCalc.hijriShort(today, s.hijriAdjust)} · ${s.place}"
+        val title = "${next.prayer.ar} ${Fmt.time(next.time)}"
+        val small = RemoteViews(ctx.packageName, R.layout.notif_bar_collapsed)
+        val big = RemoteViews(ctx.packageName, R.layout.notif_bar_expanded)
+        for (v in listOf(small, big)) {
+            v.setTextViewText(R.id.title, title)
+            v.setTextViewText(R.id.sub, sub)
+            v.setViewVisibility(R.id.countdown, if (s.barCountdown) View.VISIBLE else View.GONE)
+            if (s.barCountdown) {
+                v.setChronometer(R.id.countdown, SystemClock.elapsedRealtime() + (next.time - now), null, true)
+                v.setChronometerCountDown(R.id.countdown, true)
+            }
+        }
+        big.setProgressBar(R.id.progress, 1000, (next.progress(now) * 1000).toInt(), false)
+        val cells = listOf(R.id.cell0, R.id.cell1, R.id.cell2, R.id.cell3, R.id.cell4)
+        val names = listOf(R.id.name0, R.id.name1, R.id.name2, R.id.name3, R.id.name4)
+        val times = listOf(R.id.time0, R.id.time1, R.id.time2, R.id.time3, R.id.time4)
+        Prayer.values().forEachIndexed { i, p ->
+            big.setTextViewText(names[i], p.ar)
+            big.setTextViewText(times[i], Fmt.time(day.times.getValue(p), false))
+            if (p == next.prayer) {
+                big.setInt(cells[i], "setBackgroundResource", R.drawable.w_cell_active)
+                big.setTextColor(names[i], 0xFFFFFFFF.toInt())
+                big.setTextColor(times[i], 0xFFFFFFFF.toInt())
+            }
+        }
         val n = base(ctx, CH_BAR)
-            .setContentTitle("${next.prayer.ar} ${Fmt.time(next.time)}")
+            .setStyle(NotificationCompat.DecoratedCustomViewStyle())
+            .setCustomContentView(small)
+            .setCustomBigContentView(big)
+            .setContentTitle(title)
             .setContentText(sub)
-            .setStyle(NotificationCompat.BigTextStyle().bigText("$sub\n$line"))
             .setOngoing(true)
             .setSilent(true)
             .setOnlyAlertOnce(true)
-            .setShowWhen(s.barCountdown)
-            .setWhen(next.time)
-            .setUsesChronometer(s.barCountdown)
-            .setChronometerCountDown(s.barCountdown)
+            .setShowWhen(false)
             .setCategory(NotificationCompat.CATEGORY_STATUS)
             .setPriority(NotificationCompat.PRIORITY_LOW)
             // من أندرويد ١٤ يقدر المستخدم يسحب الإشعار المثبّت، فنعيد نشره فوراً.
