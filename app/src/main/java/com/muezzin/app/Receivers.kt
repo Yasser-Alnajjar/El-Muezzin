@@ -26,6 +26,9 @@ class AlarmReceiver : BroadcastReceiver() {
             ACTION_KAHF_DONE -> {
                 ctx.getSystemService(NotificationManager::class.java).cancel(Notifier.ID_KAHF); return
             }
+            ACTION_BAR_DISMISSED -> {
+                async(ctx) { Notifier.updateBar(ctx, it) }; return
+            }
             ACTION_KAHF_SNOOZE -> {
                 ctx.getSystemService(NotificationManager::class.java).cancel(Notifier.ID_KAHF)
                 Scheduler.snoozeKahf(ctx); return
@@ -59,6 +62,7 @@ class AlarmReceiver : BroadcastReceiver() {
     companion object {
         const val ACTION_KAHF_DONE = "com.muezzin.app.KAHF_DONE"
         const val ACTION_KAHF_SNOOZE = "com.muezzin.app.KAHF_SNOOZE"
+        const val ACTION_BAR_DISMISSED = "com.muezzin.app.BAR_DISMISSED"
     }
 }
 

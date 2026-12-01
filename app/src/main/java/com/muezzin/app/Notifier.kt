@@ -67,6 +67,7 @@ object Notifier {
             .setCategory(NotificationCompat.CATEGORY_ALARM)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setOngoing(true)
+            .setShowWhen(false)
             .addAction(0, "إيقاف", stop)
             .build()
 
@@ -131,7 +132,7 @@ object Notifier {
         val next = PrayerCalc.next(s, now)
         val today = LocalDate.now()
         val day = PrayerCalc.day(s, today)
-        val line = Prayer.values().joinToString(" ،  ") { "${it.ar} ${Fmt.time(day.times.getValue(it), false)}" }
+        val line = Prayer.values().joinToString("، ") { "${it.ar} ${Fmt.time(day.times.getValue(it), false)}" }
         val sub = "${PrayerCalc.hijriShort(today, s.hijriAdjust)}، ${s.place}"
         val n = base(ctx, CH_BAR)
             .setContentTitle("${next.prayer.ar} ${Fmt.time(next.time)}")
@@ -146,6 +147,14 @@ object Notifier {
             .setChronometerCountDown(s.barCountdown)
             .setCategory(NotificationCompat.CATEGORY_STATUS)
             .setPriority(NotificationCompat.PRIORITY_LOW)
+            // من أندرويد ١٤ يقدر المستخدم يسحب الإشعار المثبّت، فنعيد نشره فوراً.
+            // لإخفائه نهائياً: إعدادات التطبيق ← المظهر والإشعار الثابت.
+            .setDeleteIntent(
+                PendingIntent.getBroadcast(
+                    ctx, 403, Intent(ctx, AlarmReceiver::class.java).setAction(AlarmReceiver.ACTION_BAR_DISMISSED),
+                    PendingIntent.FLAG_IMMUTABLE
+                )
+            )
             .build()
         post(ctx, ID_BAR, n)
     }
