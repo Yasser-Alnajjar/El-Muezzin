@@ -1,25 +1,48 @@
 package com.muezzin.app
 
+import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import androidx.core.app.NotificationCompat
+import java.time.LocalDate
 
 object Notifier {
     const val CH_ADHAN = "adhan"
+    const val CH_VIBRATE = "prayer_vibrate"
+    const val CH_SILENT = "prayer_silent"
     const val CH_REMINDER = "reminder"
+    const val CH_BAR = "bar"
+
+    const val ID_ADHAN = 1
+    const val ID_BAR = 2
+    const val ID_FRIDAY = 300
+    const val ID_KAHF = 301
+    const val ID_SUHOOR = 302
+
+    private const val ACCENT = 0xFF6D4DF6.toInt()
+    private val VIBRATION = longArrayOf(0, 600, 300, 600, 300, 600)
 
     fun ensureChannels(ctx: Context) {
         val nm = ctx.getSystemService(NotificationManager::class.java)
-        nm.createNotificationChannel(
-            NotificationChannel(CH_ADHAN, "الأذان", NotificationManager.IMPORTANCE_HIGH).apply {
-                setSound(null, null); enableVibration(false)
-            }
-        )
-        nm.createNotificationChannel(
-            NotificationChannel(CH_REMINDER, "التذكير قبل الصلاة", NotificationManager.IMPORTANCE_DEFAULT)
+        nm.createNotificationChannels(
+            listOf(
+                NotificationChannel(CH_ADHAN, "الأذان", NotificationManager.IMPORTANCE_HIGH).apply {
+                    setSound(null, null); enableVibration(false)
+                },
+                NotificationChannel(CH_VIBRATE, "دخول الوقت (اهتزاز)", NotificationManager.IMPORTANCE_HIGH).apply {
+                    setSound(null, null); enableVibration(true); vibrationPattern = VIBRATION
+                },
+                NotificationChannel(CH_SILENT, "دخول الوقت (صامت)", NotificationManager.IMPORTANCE_LOW).apply {
+                    setSound(null, null); enableVibration(false)
+                },
+                NotificationChannel(CH_REMINDER, "التذكيرات", NotificationManager.IMPORTANCE_DEFAULT),
+                NotificationChannel(CH_BAR, "شريط المواقيت الثابت", NotificationManager.IMPORTANCE_LOW).apply {
+                    setSound(null, null); enableVibration(false); setShowBadge(false)
+                }
+            )
         )
     }
 
@@ -27,27 +50,103 @@ object Notifier {
         ctx, 0, Intent(ctx, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE
     )
 
-    fun adhan(ctx: Context, p: Prayer, stop: PendingIntent) =
-        NotificationCompat.Builder(ctx, CH_ADHAN)
-            .setSmallIcon(R.drawable.ic_notif)
+    private fun base(ctx: Context, ch: String) = NotificationCompat.Builder(ctx, ch)
+        .setSmallIcon(R.drawable.ic_notif)
+        .setColor(ACCENT)
+        .setContentIntent(openApp(ctx))
+
+    private fun post(ctx: Context, id: Int, n: Notification) {
+        ensureChannels(ctx)
+        runCatching { ctx.getSystemService(NotificationManager::class.java).notify(id, n) }
+    }
+
+    fun adhan(ctx: Context, p: Prayer, soundName: String, volumeStop: Boolean, stop: PendingIntent) =
+        base(ctx, CH_ADHAN)
             .setContentTitle("حان الآن موعد أذان ${p.ar}")
-            .setContentText("اضغط إيقاف لإيقاف الأذان")
+            .setContentText(if (volumeStop) "$soundName، زر الصوت يوقفه" else soundName)
             .setCategory(NotificationCompat.CATEGORY_ALARM)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setOngoing(true)
-            .setContentIntent(openApp(ctx))
             .addAction(0, "إيقاف", stop)
             .build()
 
-    fun reminder(ctx: Context, p: Prayer, minutes: Int) {
-        ensureChannels(ctx)
-        val n = NotificationCompat.Builder(ctx, CH_REMINDER)
-            .setSmallIcon(R.drawable.ic_notif)
-            .setContentTitle("اقترب موعد صلاة ${p.ar}")
-            .setContentText("بعد $minutes دقيقة")
+    /** دخول الوقت بدون أذان: اهتزاز أو صامت. */
+    fun prayer(ctx: Context, p: Prayer, vibrate: Boolean) = post(
+        ctx, 100 + p.ordinal,
+        base(ctx, if (vibrate) CH_VIBRATE else CH_SILENT)
+            .setContentTitle("حان الآن موعد صلاة ${p.ar}")
             .setAutoCancel(true)
-            .setContentIntent(openApp(ctx))
+            .setCategory(NotificationCompat.CATEGORY_REMINDER)
             .build()
-        runCatching { ctx.getSystemService(NotificationManager::class.java).notify(200 + p.ordinal, n) }
+    )
+
+    fun reminder(ctx: Context, p: Prayer, minutes: Int) = post(
+        ctx, 200 + p.ordinal,
+        base(ctx, CH_REMINDER)
+            .setContentTitle("اقترب موعد صلاة ${p.ar}")
+            .setContentText("بعد ${Fmt.ar(minutes)} دقيقة")
+            .setAutoCancel(true)
+            .build()
+    )
+
+    fun friday(ctx: Context, minutes: Int) = post(
+        ctx, ID_FRIDAY,
+        base(ctx, CH_REMINDER)
+            .setContentTitle("جمعة مباركة: صلاة الجمعة")
+            .setContentText("الأذان بعد ${Fmt.ar(minutes)} دقيقة، بادر بالذهاب إلى المسجد")
+            .setAutoCancel(true)
+            .build()
+    )
+
+    fun kahf(ctx: Context) {
+        fun action(a: String, code: Int) = PendingIntent.getBroadcast(
+            ctx, code, Intent(ctx, AlarmReceiver::class.java).setAction(a), PendingIntent.FLAG_IMMUTABLE
+        )
+        post(
+            ctx, ID_KAHF,
+            base(ctx, CH_REMINDER)
+                .setContentTitle("جمعة مباركة: سورة الكهف")
+                .setContentText("لا تنسَ قراءة سورة الكهف اليوم")
+                .setAutoCancel(true)
+                .addAction(0, "تم", action(AlarmReceiver.ACTION_KAHF_DONE, 401))
+                .addAction(0, "ذكّرني بعد ساعة", action(AlarmReceiver.ACTION_KAHF_SNOOZE, 402))
+                .build()
+        )
+    }
+
+    fun suhoor(ctx: Context, minutes: Int) = post(
+        ctx, ID_SUHOOR,
+        base(ctx, CH_REMINDER)
+            .setContentTitle("وقت السحور")
+            .setContentText("الإمساك بعد ${Fmt.ar(minutes)} دقيقة")
+            .setAutoCancel(true)
+            .build()
+    )
+
+    /** الشريط الثابت: الصلاة القادمة مع عدّاد تنازلي يعمل بدون تحديث، ومواقيت اليوم عند الفتح. */
+    fun updateBar(ctx: Context, s: AppSettings) {
+        val nm = ctx.getSystemService(NotificationManager::class.java)
+        if (!s.bar) { nm.cancel(ID_BAR); return }
+        val now = System.currentTimeMillis()
+        val next = PrayerCalc.next(s, now)
+        val today = LocalDate.now()
+        val day = PrayerCalc.day(s, today)
+        val line = Prayer.values().joinToString(" ،  ") { "${it.ar} ${Fmt.time(day.times.getValue(it), false)}" }
+        val sub = "${PrayerCalc.hijriShort(today, s.hijriAdjust)}، ${s.place}"
+        val n = base(ctx, CH_BAR)
+            .setContentTitle("${next.prayer.ar} ${Fmt.time(next.time)}")
+            .setContentText(sub)
+            .setStyle(NotificationCompat.BigTextStyle().bigText("$sub\n$line"))
+            .setOngoing(true)
+            .setSilent(true)
+            .setOnlyAlertOnce(true)
+            .setShowWhen(s.barCountdown)
+            .setWhen(next.time)
+            .setUsesChronometer(s.barCountdown)
+            .setChronometerCountDown(s.barCountdown)
+            .setCategory(NotificationCompat.CATEGORY_STATUS)
+            .setPriority(NotificationCompat.PRIORITY_LOW)
+            .build()
+        post(ctx, ID_BAR, n)
     }
 }

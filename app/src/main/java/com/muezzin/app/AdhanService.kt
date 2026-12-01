@@ -31,19 +31,37 @@ class AdhanService : Service() {
         val stop = PendingIntent.getService(
             this, 1, Intent(this, AdhanService::class.java).setAction(ACTION_STOP), PendingIntent.FLAG_IMMUTABLE
         )
-        val n = Notifier.adhan(this, prayer, stop)
+        val s = runBlocking { Store(this@AdhanService).get() }
+        val soundId = s.prayers.getValue(prayer).sound
+        val n = Notifier.adhan(this, prayer, Sounds.nameOf(this, soundId), s.volumeStop, stop)
         if (android.os.Build.VERSION.SDK_INT >= 29)
-            startForeground(1, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK)
-        else startForeground(1, n)
+            startForeground(Notifier.ID_ADHAN, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK)
+        else startForeground(Notifier.ID_ADHAN, n)
 
         releaseAll()
         wake = getSystemService(PowerManager::class.java)
             .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "muezzin:adhan").apply { acquire(10 * 60_000L) }
 
-        val soundId = runBlocking { Store(this@AdhanService).get() }.prayers.getValue(prayer).sound
         play(soundId)
-        startVolumeKeyStop()
+        if (s.fadeIn) fadeIn()
+        if (s.volumeStop) startVolumeKeyStop()
         return START_NOT_STICKY
+    }
+
+    private val handler = android.os.Handler(android.os.Looper.getMainLooper())
+
+    /** رفع الصوت تدريجياً خلال ١٥ ثانية. */
+    private fun fadeIn() {
+        var v = 0.1f
+        player?.setVolume(v, v)
+        handler.post(object : Runnable {
+            override fun run() {
+                val p = player ?: return
+                v = (v + 0.06f).coerceAtMost(1f)
+                runCatching { p.setVolume(v, v) }
+                if (v < 1f) handler.postDelayed(this, 1000)
+            }
+        })
     }
 
     private fun play(soundId: String) {
@@ -60,7 +78,8 @@ class AdhanService : Service() {
             player = mp
             true
         }.getOrDefault(false)
-        if (!tryPlay(soundId) && !tryPlay(Sounds.DEFAULT)) stopAdhan()
+        // المختار ← المنشاوي ← نغمة النظام
+        if (!tryPlay(soundId) && !tryPlay(Sounds.DEFAULT) && !tryPlay(Sounds.SYSTEM)) stopAdhan()
     }
 
     /** زر الصوت الفعلي يوقف الأذان أثناء التشغيل (جلسة وسائط بمستوى صوت بعيد). */
@@ -79,6 +98,7 @@ class AdhanService : Service() {
     }
 
     private fun releaseAll() {
+        handler.removeCallbacksAndMessages(null)
         runCatching { player?.stop() }
         player?.release(); player = null
         session?.release(); session = null

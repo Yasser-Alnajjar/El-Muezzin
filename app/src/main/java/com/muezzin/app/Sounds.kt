@@ -11,7 +11,14 @@ data class SoundItem(val id: String, val name: String, val custom: Boolean)
 
 object Sounds {
     private val exts = listOf("mp3", "ogg", "m4a", "wav")
-    const val DEFAULT = "default"
+    /** الصوت الافتراضي: أذان المنشاوي المدمج. */
+    const val DEFAULT = "builtin:اذان_المنشاوي.mp3"
+    /** نغمة تنبيه النظام (احتياطي لو ملف الأذان غير موجود). */
+    const val SYSTEM = "system"
+    private const val SYSTEM_NAME = "نغمة تنبيه النظام"
+
+    /** القيمة "default" القديمة كانت تعني صوت النظام قبل اعتماد المنشاوي كافتراضي. */
+    fun normalize(id: String?): String = if (id == null || id == "default") DEFAULT else id
 
     private fun pretty(file: String) = file.substringBeforeLast('.').replace('_', ' ')
     private fun dir(ctx: Context) = File(ctx.filesDir, "adhan").apply { mkdirs() }
@@ -28,9 +35,9 @@ object Sounds {
             .map { SoundItem("custom:${it.name}", pretty(it.name), true) }
 
     fun all(ctx: Context): List<SoundItem> =
-        listOf(SoundItem(DEFAULT, "الصوت الافتراضي للنظام", false)) + builtin(ctx) + custom(ctx)
+        builtin(ctx) + custom(ctx) + SoundItem(SYSTEM, SYSTEM_NAME, false)
 
-    fun nameOf(ctx: Context, id: String) = all(ctx).firstOrNull { it.id == id }?.name ?: "الصوت الافتراضي للنظام"
+    fun nameOf(ctx: Context, id: String) = all(ctx).firstOrNull { it.id == id }?.name ?: SYSTEM_NAME
 
     /** ينسخ ملف الصوت المختار داخل التطبيق ليبقى متاحاً حتى لو حُذف الأصل. */
     fun add(ctx: Context, uri: Uri): Boolean = runCatching {

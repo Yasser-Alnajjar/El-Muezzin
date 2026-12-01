@@ -1,0 +1,533 @@
+package com.muezzin.app.ui
+
+import android.Manifest
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.media.AudioAttributes
+import android.media.MediaPlayer
+import android.net.Uri
+import android.os.PowerManager
+import android.provider.Settings
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.core.content.ContextCompat
+import com.muezzin.app.*
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+// ---------------- الصفحة الرئيسية للإعدادات ----------------
+
+@Composable
+fun SettingsHub(s: AppSettings, open: (Page) -> Unit) {
+    val ctx = LocalContext.current
+    var msg by remember { mutableStateOf<String?>(null) }
+    val method = PrayerCalc.methods.firstOrNull { it.first == s.method }?.second ?: s.method
+    val custom = remember { Sounds.custom(ctx).size }
+    val builtin = remember { Sounds.builtin(ctx).size }
+
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp)) {
+        PageHeader("الإعدادات")
+        msg?.let { Text(it, color = P.accentText, fontSize = 13.sp) }
+        Spacer(Modifier.height(10.dp))
+        SectionLabel("الصلاة", P.muted)
+        Spacer(Modifier.height(8.dp))
+        Panel(padding = PaddingValues(0.dp), gap = 0.dp) {
+            NavRow(Icons.Filled.LocationOn, "الموقع والحساب", "${s.place}، $method", false) { open(Page.LOCATION) }
+            NavRow(Icons.Filled.NotificationsActive, "الأذان والتنبيهات", "أذان، اهتزاز أو صامت لكل صلاة", true) { open(Page.ADHAN) }
+            NavRow(Icons.Filled.LibraryMusic, "مكتبة الأصوات",
+                Fmt.ar("$builtin مدمج") + (if (custom > 0) Fmt.ar("، $custom مضاف") else "، إضافة من الموبايل"), true) { open(Page.AUDIO) }
+            NavRow(Icons.Filled.Alarm, "التذكيرات", "الجمعة، سورة الكهف، قبل الصلاة", true) { open(Page.REMINDERS) }
+        }
+        Spacer(Modifier.height(16.dp))
+        SectionLabel("التطبيق", P.muted)
+        Spacer(Modifier.height(8.dp))
+        Panel(padding = PaddingValues(0.dp), gap = 0.dp) {
+            NavRow(Icons.Filled.DarkMode, "وضع رمضان", "الإمساك والإفطار ومتابعة الصيام", false) { open(Page.RAMADAN) }
+            NavRow(Icons.Filled.Contrast, "المظهر والإشعار الثابت",
+                "${s.theme.ar}، " + if (s.bar) "شريط المواقيت مفعّل" else "شريط المواقيت متوقف", true) { open(Page.APPEARANCE) }
+        }
+        Spacer(Modifier.height(16.dp))
+        PrimaryButton("تجربة الأذان الآن", Icons.Filled.PlayArrow) { AdhanService.test(ctx) }
+        Spacer(Modifier.height(10.dp))
+        OutlineButton("استثناء التطبيق من توفير البطارية") {
+            val pm = ctx.getSystemService(PowerManager::class.java)
+            if (pm.isIgnoringBatteryOptimizations(ctx.packageName)) msg = "التطبيق مستثنى من توفير البطارية بالفعل"
+            else ctx.startActivity(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:${ctx.packageName}")))
+        }
+        Text("على أجهزة شاومي وأوبو: فعّل أيضاً \"التشغيل التلقائي\" من إعدادات التطبيق.",
+            fontSize = 12.sp, color = P.muted, modifier = Modifier.padding(top = 8.dp))
+    }
+}
+
+// ---------------- الموقع والحساب ----------------
+
+@Composable
+fun LocationPage(s: AppSettings, store: Store, back: () -> Unit) {
+    val ctx = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var dialog by remember { mutableStateOf<String?>(null) }
+    var msg by remember { mutableStateOf<String?>(null) }
+
+    fun fetchGps() {
+        msg = "جارٍ تحديد الموقع..."
+        Loc.fetch(ctx) { loc ->
+            if (loc == null) msg = "تعذّر تحديد الموقع. فعّل GPS وجرّب في مكان مفتوح."
+            else scope.launch { store.setLocation(true, loc.latitude, loc.longitude, "موقعي (GPS)"); msg = "تم تحديث الموقع" }
+        }
+    }
+    val locPerm = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { r ->
+        if (r.values.any { it }) fetchGps() else msg = "لم يتم منح صلاحية الموقع"
+    }
+
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        PageHeader("الموقع والحساب", onBack = back)
+        Panel {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                SectionLabel("الموقع"); Spacer(Modifier.weight(1f))
+                Text(Fmt.ar(String.format(java.util.Locale.US, "%.2f ، %.2f", s.lat, s.lon)), fontSize = 12.sp, color = P.muted)
+            }
+            Text(s.place, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+            msg?.let { Text(it, fontSize = 13.sp, color = P.accentText) }
+            Segmented(listOf("اختيار مدينة", "تحديد بـ GPS"), if (s.useGps) 1 else 0, Modifier.fillMaxWidth()) {
+                if (it == 0) dialog = "city"
+                else {
+                    val granted = ContextCompat.checkSelfPermission(ctx, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+                    if (granted) fetchGps() else locPerm.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
+                }
+            }
+        }
+        Panel {
+            SectionLabel("طريقة الحساب")
+            Row(
+                Modifier.fillMaxWidth().height(46.dp).clip(RoundedCornerShape(14.dp)).background(P.card2)
+                    .clickable { dialog = "method" }.padding(horizontal = 14.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(PrayerCalc.methods.firstOrNull { it.first == s.method }?.second ?: s.method, Modifier.weight(1f), fontSize = 15.sp)
+                Icon(Icons.Filled.ChevronLeft, null, tint = P.muted)
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("مذهب العصر", Modifier.weight(1f), fontSize = 15.sp)
+                Segmented(listOf("شافعي", "حنفي"), if (s.madhab == "HANAFI") 1 else 0, Modifier.width(170.dp), height = 34.dp) {
+                    scope.launch { store.set(Store.K.madhab, if (it == 1) "HANAFI" else "SHAFI") }
+                }
+            }
+        }
+        Panel(gap = 4.dp) {
+            SectionLabel("تعديل المواقيت بالدقائق")
+            Prayer.values().forEach { p ->
+                val v = s.prayers.getValue(p).offset
+                Stepper(p.ar, if (v == 0) "٠" else Fmt.ar((if (v > 0) "+" else "") + "$v د"),
+                    if (v == 0) P.muted else P.accentText,
+                    onMinus = { scope.launch { store.setOffset(p, v - 1) } },
+                    onPlus = { scope.launch { store.setOffset(p, v + 1) } })
+            }
+        }
+        Panel(gap = 4.dp) {
+            SectionLabel("التاريخ الهجري")
+            Stepper(PrayerCalc.hijriShort(java.time.LocalDate.now(), s.hijriAdjust), Fmt.ar(s.hijriAdjust),
+                onMinus = { scope.launch { store.setHijri(s.hijriAdjust - 1) } },
+                onPlus = { scope.launch { store.setHijri(s.hijriAdjust + 1) } })
+            Text("لمطابقة رؤية الهلال في مصر (± يومين).", fontSize = 12.sp, color = P.muted)
+        }
+    }
+
+    when (dialog) {
+        "city" -> PickerDialog("اختر المدينة", Cities.all.map { it.name to it.name }, if (s.useGps) "" else s.place,
+            onPick = { n -> Cities.all.first { it.name == n }.let { c -> scope.launch { store.setLocation(false, c.lat, c.lon, c.name) } }; dialog = null },
+            onDismiss = { dialog = null })
+        "method" -> PickerDialog("طريقة الحساب", PrayerCalc.methods, s.method,
+            onPick = { scope.launch { store.set(Store.K.method, it) }; dialog = null }, onDismiss = { dialog = null })
+    }
+}
+
+// ---------------- الأذان والتنبيهات ----------------
+
+@Composable
+fun AdhanPage(s: AppSettings, store: Store, back: () -> Unit, open: (Page) -> Unit) {
+    val ctx = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val previewer = rememberPreviewer()
+    var soundFor by remember { mutableStateOf<Prayer?>(null) }
+    val modeIcons = listOf(Icons.Filled.VolumeUp, Icons.Filled.Vibration, Icons.Filled.NotificationsOff)
+
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        PageHeader("الأذان والتنبيهات", onBack = back)
+        Panel(padding = PaddingValues(horizontal = 16.dp, vertical = 4.dp), gap = 0.dp) {
+            ToggleRow("إيقاف الأذان بزر الصوت", "زر رفع أو خفض الصوت يوقف الأذان", s.volumeStop) {
+                scope.launch { store.set(Store.K.volumeStop, it) }
+            }
+            HorizontalDivider(color = P.line)
+            ToggleRow("رفع الصوت تدريجياً", "يبدأ الأذان بصوت منخفض", s.fadeIn) {
+                scope.launch { store.set(Store.K.fadeIn, it) }
+            }
+        }
+        val day = remember(s) { PrayerCalc.day(s, java.time.LocalDate.now()) }
+        Prayer.values().forEach { p ->
+            val ps = s.prayers.getValue(p)
+            Panel(radius = 18.dp, padding = PaddingValues(14.dp), gap = 10.dp) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(p.ar, Modifier.weight(1f), fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                    Text(Fmt.time(day.times.getValue(p)), fontSize = 13.sp, color = P.muted)
+                }
+                Segmented(AlertMode.values().map { it.ar }, ps.mode.ordinal, Modifier.fillMaxWidth(), height = 38.dp, icons = modeIcons) {
+                    scope.launch { store.setMode(p, AlertMode.values()[it]) }
+                }
+                if (ps.mode == AlertMode.ADHAN) {
+                    Row(
+                        Modifier.fillMaxWidth().height(44.dp).clip(RoundedCornerShape(12.dp)).background(P.card2)
+                            .clickable { soundFor = p }.padding(horizontal = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(Icons.Filled.MusicNote, null, Modifier.size(16.dp), tint = P.accentText)
+                        Spacer(Modifier.width(8.dp))
+                        Text(Sounds.nameOf(ctx, ps.sound), Modifier.weight(1f), fontSize = 14.sp)
+                        Text("تغيير", fontSize = 13.sp, color = P.accentText)
+                    }
+                }
+            }
+        }
+        TextButton(onClick = { open(Page.AUDIO) }, modifier = Modifier.align(Alignment.CenterHorizontally)) {
+            Text("إدارة مكتبة الأصوات", color = P.accentText)
+        }
+    }
+
+    soundFor?.let { p ->
+        PickerDialog("صوت أذان ${p.ar}", Sounds.all(ctx).map { it.id to it.name }, s.prayers.getValue(p).sound,
+            onPick = { previewer.stop(); scope.launch { store.setSound(p, it) }; soundFor = null },
+            onDismiss = { previewer.stop(); soundFor = null },
+            onPreview = { previewer.toggle(it) })
+    }
+}
+
+// ---------------- مكتبة الأصوات ----------------
+
+@Composable
+fun AudioPage(s: AppSettings, store: Store, back: () -> Unit) {
+    val ctx = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val previewer = rememberPreviewer()
+    var version by remember { mutableIntStateOf(0) }
+    val builtin = remember(version) { Sounds.builtin(ctx) }
+    val custom = remember(version) { Sounds.custom(ctx) }
+    var msg by remember { mutableStateOf<String?>(null) }
+    var confirmDelete by remember { mutableStateOf<SoundItem?>(null) }
+
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
+        if (uri != null) scope.launch {
+            val ok = withContext(Dispatchers.IO) { Sounds.add(ctx, uri) }
+            version++; msg = if (ok) "تمت إضافة الأذان" else "تعذّرت إضافة الملف"
+        }
+    }
+
+    fun usedIn(id: String): String {
+        val list = Prayer.values().filter { s.prayers.getValue(it).sound == id && s.prayers.getValue(it).mode == AlertMode.ADHAN }
+        return if (list.isEmpty()) "غير مستخدم" else "مستخدم في: " + list.joinToString("، ") { it.ar }
+    }
+
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        PageHeader("مكتبة الأصوات", onBack = back)
+        msg?.let { Text(it, color = P.accentText, fontSize = 13.sp) }
+        SectionLabel("الأذانات المدمجة", P.muted)
+        builtin.forEach { snd -> SoundCard(snd, "مدمج، " + usedIn(snd.id), previewer, null) }
+        if (builtin.isEmpty()) Text("لا توجد أذانات مدمجة.", fontSize = 13.sp, color = P.muted)
+
+        SectionLabel("أذانات أضفتها", P.muted)
+        if (custom.isEmpty()) {
+            Box(
+                Modifier.fillMaxWidth().height(64.dp).border(1.5.dp, P.track, RoundedCornerShape(18.dp)),
+                contentAlignment = Alignment.Center
+            ) { Text("لم تُضف أذانات بعد", fontSize = 13.sp, color = P.muted) }
+        }
+        custom.forEach { snd -> SoundCard(snd, "مضاف من الموبايل، " + usedIn(snd.id), previewer) { confirmDelete = snd } }
+
+        PrimaryButton("إضافة أذان من الموبايل", Icons.Filled.Add) { picker.launch(arrayOf("audio/*")) }
+        Text("ملف MP3، التطبيق يحتفظ بنسخة منه حتى لو اتمسح الأصل", fontSize = 12.sp, color = P.muted,
+            modifier = Modifier.align(Alignment.CenterHorizontally))
+    }
+
+    confirmDelete?.let { snd ->
+        AlertDialog(
+            onDismissRequest = { confirmDelete = null },
+            title = { Text("حذف ${snd.name}؟") },
+            text = { Text("الصلوات التي تستخدمه سترجع للصوت الافتراضي.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    previewer.stop(); Sounds.delete(ctx, snd.id)
+                    scope.launch {
+                        Prayer.values().filter { s.prayers.getValue(it).sound == snd.id }.forEach { store.setSound(it, Sounds.DEFAULT) }
+                    }
+                    version++; confirmDelete = null
+                }) { Text("حذف", color = P.danger) }
+            },
+            dismissButton = { TextButton(onClick = { confirmDelete = null }) { Text("إلغاء") } }
+        )
+    }
+}
+
+@Composable
+private fun SoundCard(snd: SoundItem, sub: String, previewer: Previewer, onDelete: (() -> Unit)?) {
+    val playing = previewer.playing == snd.id
+    Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(P.card)
+            .outlineIf(playing, P.accent, 20.dp).padding(14.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        IconButton(
+            onClick = { previewer.toggle(snd.id) },
+            modifier = Modifier.size(48.dp).clip(CircleShape).background(P.accent)
+        ) {
+            Icon(if (playing) Icons.Filled.Pause else Icons.Filled.PlayArrow,
+                if (playing) "إيقاف المعاينة" else "معاينة", tint = P.on)
+        }
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(snd.name, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+            Text(sub, fontSize = 12.sp, color = P.muted)
+        }
+        if (onDelete != null) IconButton(onClick = onDelete) { Icon(Icons.Filled.Delete, "حذف", tint = P.danger) }
+    }
+}
+
+// ---------------- التذكيرات ----------------
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun RemindersPage(s: AppSettings, store: Store, back: () -> Unit, open: (Page) -> Unit) {
+    val scope = rememberCoroutineScope()
+    var kahfTime by remember { mutableStateOf(false) }
+    val presets = listOf(0, 10, 15, 30)
+
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        PageHeader("التذكيرات", onBack = back)
+        Panel(padding = PaddingValues(horizontal = 16.dp, vertical = 10.dp), gap = 0.dp) {
+            SectionLabel("يوم الجمعة")
+            ToggleRow("تذكير صلاة الجمعة", "قبل أذان الظهر بـ ${Fmt.ar(s.fridayMinutes)} دقيقة", s.fridayOn) {
+                scope.launch { store.set(Store.K.fridayOn, it) }
+            }
+            if (s.fridayOn) Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(bottom = 8.dp)) {
+                listOf(30, 45, 60, 90).forEach { m ->
+                    Chip(Fmt.ar("$m د"), s.fridayMinutes == m, Modifier.weight(1f)) { scope.launch { store.set(Store.K.fridayMinutes, m) } }
+                }
+            }
+            HorizontalDivider(color = P.line)
+            ToggleRow("قراءة سورة الكهف", "الجمعة ${Fmt.minuteOfDay(s.kahfMinute)}", s.kahfOn) {
+                scope.launch { store.set(Store.K.kahfOn, it) }
+            }
+            if (s.kahfOn) TextButton(onClick = { kahfTime = true }) { Text("تغيير الوقت", color = P.accentText) }
+        }
+
+        Panel(gap = 4.dp) {
+            SectionLabel("تذكير قبل الأذان")
+            Prayer.values().forEach { p ->
+                val v = s.prayers.getValue(p).reminder
+                Row(Modifier.fillMaxWidth().height(48.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(p.ar, Modifier.width(64.dp), fontSize = 15.sp)
+                    Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        presets.forEach { m ->
+                            Chip(if (m == 0) "إيقاف" else Fmt.ar("$m د"), v == m, Modifier.weight(1f)) {
+                                scope.launch { store.setReminder(p, m) }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        Panel(padding = PaddingValues(0.dp), gap = 0.dp) {
+            NavRow(Icons.Filled.DarkMode, "تذكير السحور (رمضان)",
+                if (s.suhoorOn) "قبل الإمساك بـ ${Fmt.ar(s.suhoorMinutes)} دقيقة" else "متوقف", false) { open(Page.RAMADAN) }
+        }
+    }
+
+    if (kahfTime) {
+        val state = rememberTimePickerState(s.kahfMinute / 60, s.kahfMinute % 60, false)
+        AlertDialog(
+            onDismissRequest = { kahfTime = false },
+            title = { Text("وقت تذكير سورة الكهف") },
+            text = { TimePicker(state) },
+            confirmButton = {
+                TextButton(onClick = {
+                    scope.launch { store.set(Store.K.kahfMinute, state.hour * 60 + state.minute) }
+                    kahfTime = false
+                }) { Text("حفظ") }
+            },
+            dismissButton = { TextButton(onClick = { kahfTime = false }) { Text("إلغاء") } }
+        )
+    }
+}
+
+// ---------------- المظهر والإشعار الثابت ----------------
+
+@Composable
+fun AppearancePage(s: AppSettings, store: Store, back: () -> Unit) {
+    val scope = rememberCoroutineScope()
+    val now = rememberNow()
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        PageHeader("المظهر والإشعار الثابت", onBack = back)
+        Panel {
+            SectionLabel("المظهر")
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                ThemeMode.values().forEach { t ->
+                    val on = s.theme == t
+                    Column(
+                        Modifier.weight(1f).clip(RoundedCornerShape(16.dp)).background(P.card2)
+                            .outlineIf(on, P.accent, 16.dp)
+                            .clickable { scope.launch { store.setTheme(t) } }.padding(8.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        ThemeThumb(t)
+                        Spacer(Modifier.height(8.dp))
+                        Text(t.ar, fontSize = 14.sp, fontWeight = if (on) FontWeight.Bold else FontWeight.Normal)
+                    }
+                }
+            }
+        }
+        Panel(gap = 8.dp) {
+            ToggleRow("شريط المواقيت الثابت", "يظهر دائماً في الإشعارات", s.bar) {
+                scope.launch { store.set(Store.K.bar, it) }
+            }
+            if (s.bar) BarPreview(s, now)
+            HorizontalDivider(color = P.line)
+            ToggleRow("إظهار العدّاد التنازلي", "الوقت المتبقي للصلاة القادمة", s.barCountdown) {
+                scope.launch { store.set(Store.K.barCountdown, it) }
+            }
+        }
+        Text("الويدجت: اضغط مطولاً على الشاشة الرئيسية ← الأدوات (Widgets) ← المؤذن.",
+            fontSize = 12.sp, color = P.muted)
+    }
+}
+
+@Composable
+private fun ThemeThumb(t: ThemeMode) {
+    val l = LightPalette; val d = DarkPalette
+    val (left, right) = when (t) { ThemeMode.LIGHT -> l to l; ThemeMode.DARK -> d to d; ThemeMode.SYSTEM -> l to d }
+    Row(Modifier.size(72.dp, 96.dp).clip(RoundedCornerShape(12.dp))) {
+        listOf(left, right).forEach { pal ->
+            Column(Modifier.weight(1f).fillMaxHeight().background(pal.bg).padding(horizontal = 6.dp, vertical = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                Box(Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)).background(pal.accent))
+                repeat(2) { Box(Modifier.fillMaxWidth().height(5.dp).clip(RoundedCornerShape(3.dp)).background(pal.track)) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun BarPreview(s: AppSettings, now: Long) {
+    val next = remember(s, now / 60_000) { PrayerCalc.next(s, now) }
+    val day = remember(s) { PrayerCalc.day(s, java.time.LocalDate.now()) }
+    Column(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(P.bg).border(1.dp, P.track, RoundedCornerShape(18.dp))
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(20.dp).clip(CircleShape).background(P.accent), contentAlignment = Alignment.Center) {
+                Icon(Icons.Filled.DarkMode, null, Modifier.size(12.dp), tint = P.on)
+            }
+            Spacer(Modifier.width(8.dp))
+            Text("المؤذن، مثبّت", fontSize = 12.sp, color = P.muted)
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("${next.prayer.ar} ${Fmt.time(next.time)}", Modifier.weight(1f), fontSize = 16.sp, fontWeight = FontWeight.Bold)
+            if (s.barCountdown) Text("بعد ${Fmt.short(next.time - now)}", fontSize = 14.sp, color = P.accentText, fontWeight = FontWeight.Bold)
+        }
+        Row {
+            Prayer.values().forEach { p ->
+                val on = p == next.prayer
+                Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(p.ar, fontSize = 11.sp, color = if (on) P.accentText else P.muted, fontWeight = if (on) FontWeight.Bold else FontWeight.Normal)
+                    Text(Fmt.time(day.times.getValue(p), false), fontSize = 11.sp, color = if (on) P.accentText else P.muted)
+                }
+            }
+        }
+    }
+}
+
+// ---------------- أدوات مشتركة ----------------
+
+/** معاينة الصوت قبل اختياره. */
+class Previewer(private val ctx: Context) {
+    var playing by mutableStateOf<String?>(null)
+        private set
+    private var mp: MediaPlayer? = null
+
+    fun stop() {
+        runCatching { mp?.stop() }; mp?.release(); mp = null; playing = null
+    }
+
+    fun toggle(id: String) {
+        if (playing == id) { stop(); return }
+        stop()
+        val p = MediaPlayer()
+        p.setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).build())
+        if (!Sounds.setSource(ctx, p, id)) { p.release(); return }
+        runCatching {
+            p.setOnCompletionListener { stop() }
+            p.prepare(); p.start(); mp = p; playing = id
+        }.onFailure { p.release() }
+    }
+}
+
+@Composable
+fun rememberPreviewer(): Previewer {
+    val ctx = LocalContext.current
+    val p = remember { Previewer(ctx) }
+    DisposableEffect(Unit) { onDispose { p.stop() } }
+    return p
+}
+
+@Composable
+fun PickerDialog(
+    title: String, items: List<Pair<String, String>>, selected: String,
+    onPick: (String) -> Unit, onDismiss: () -> Unit, onPreview: ((String) -> Unit)? = null
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = P.card,
+        title = { Text(title) },
+        text = {
+            LazyColumn {
+                items(items) { (id, name) ->
+                    Row(
+                        Modifier.fillMaxWidth().clickable { onPick(id) }.padding(vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        RadioButton(selected = id == selected, onClick = { onPick(id) },
+                            colors = RadioButtonDefaults.colors(selectedColor = P.accent))
+                        Text(name, Modifier.weight(1f))
+                        if (onPreview != null) IconButton(onClick = { onPreview(id) }) {
+                            Icon(Icons.Filled.PlayArrow, "معاينة", tint = P.accentText)
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text("إغلاق", color = P.accentText) } }
+    )
+}

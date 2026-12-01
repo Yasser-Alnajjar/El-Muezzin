@@ -2,10 +2,14 @@ package com.muezzin.app
 
 import com.batoulapps.adhan.*
 import com.batoulapps.adhan.data.DateComponents
+import java.time.Instant
 import java.time.LocalDate
+import java.time.ZoneId
+import java.time.chrono.HijrahChronology
 import java.time.chrono.HijrahDate
 import java.time.temporal.ChronoField
 import java.util.Date
+import kotlin.math.*
 
 object PrayerCalc {
     val methods = listOf(
@@ -21,7 +25,12 @@ object PrayerCalc {
         "MOON_SIGHTING_COMMITTEE" to "لجنة رؤية الهلال"
     )
 
-    class Day(val sunrise: Long, val times: Map<Prayer, Long>)
+    /** الإمساك قبل الفجر بعشر دقائق (المعمول به في مصر). */
+    const val IMSAK_MINUTES = 10
+
+    class Day(val date: LocalDate, val sunrise: Long, val times: Map<Prayer, Long>) {
+        val imsak get() = times.getValue(Prayer.FAJR) - IMSAK_MINUTES * 60_000L
+    }
 
     /** مواقيت يوم معيّن بعد تطبيق تعديل الدقائق لكل صلاة. */
     fun day(s: AppSettings, date: LocalDate): Day {
@@ -34,6 +43,7 @@ object PrayerCalc {
         )
         fun t(p: Prayer, d: Date) = d.time + s.prayers.getValue(p).offset * 60_000L
         return Day(
+            date,
             pt.sunrise.time,
             mapOf(
                 Prayer.FAJR to t(Prayer.FAJR, pt.fajr),
@@ -45,24 +55,104 @@ object PrayerCalc {
         )
     }
 
-    /** مواعيد صلاة معيّنة اليوم وغداً وبعد غد، مرتبة. */
-    fun occurrences(s: AppSettings, p: Prayer, from: LocalDate = LocalDate.now()): List<Long> =
+    fun today(): LocalDate = LocalDate.now()
+    fun dateOf(t: Long): LocalDate = Instant.ofEpochMilli(t).atZone(ZoneId.systemDefault()).toLocalDate()
+
+    /** مواعيد صلاة معيّنة من أمس إلى بعد غد، مرتبة. */
+    fun occurrences(s: AppSettings, p: Prayer, from: LocalDate = today()): List<Long> =
         (-1L..2L).map { day(s, from.plusDays(it)).times.getValue(p) }.sorted()
 
+    data class Next(val prayer: Prayer, val time: Long, val prev: Long) {
+        /** نسبة ما مضى من الوقت بين الصلاة السابقة والقادمة. */
+        fun progress(now: Long) = ((now - prev).toFloat() / (time - prev)).coerceIn(0f, 1f)
+    }
+
+    fun next(s: AppSettings, now: Long = System.currentTimeMillis()): Next {
+        val d = dateOf(now)
+        val list = (-1L..1L).flatMap { o -> day(s, d.plusDays(o)).times.map { it.key to it.value } }
+            .sortedBy { it.second }
+        val i = list.indexOfFirst { it.second > now }.coerceAtLeast(1)
+        return Next(list[i].first, list[i].second, list[i - 1].second)
+    }
+
+    /** عدد صلوات اليوم التي دخل وقتها. */
+    fun passedToday(s: AppSettings, now: Long = System.currentTimeMillis()): Int =
+        day(s, dateOf(now)).times.values.count { it <= now }
+
+    // ---------- القبلة ----------
     fun qibla(lat: Double, lon: Double): Double = Qibla(Coordinates(lat, lon)).direction
 
-    private val hijriMonths = listOf(
+    /** المسافة إلى الكعبة بالكيلومتر. */
+    fun distanceToMakkah(lat: Double, lon: Double): Int {
+        val r = 6371.0
+        val (la1, lo1, la2, lo2) = listOf(lat, lon, 21.4225, 39.8262).map { Math.toRadians(it) }
+        val a = sin((la2 - la1) / 2).pow(2) + cos(la1) * cos(la2) * sin((lo2 - lo1) / 2).pow(2)
+        return (2 * r * asin(sqrt(a))).roundToInt()
+    }
+
+    // ---------- التاريخ الهجري (أم القرى) ----------
+    data class H(val y: Int, val m: Int, val d: Int)
+
+    val hijriMonths = listOf(
         "محرم", "صفر", "ربيع الأول", "ربيع الآخر", "جمادى الأولى", "جمادى الآخرة",
         "رجب", "شعبان", "رمضان", "شوال", "ذو القعدة", "ذو الحجة"
     )
-    private val weekDays = listOf("الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت", "الأحد")
 
-    /** التاريخ الهجري (أم القرى) مع التعديل بالأيام. */
-    fun hijri(date: LocalDate, adjust: Int): String {
-        val h = HijrahDate.from(date.plusDays(adjust.toLong()))
-        val y = h.get(ChronoField.YEAR)
-        val m = h.get(ChronoField.MONTH_OF_YEAR)
-        val d = h.get(ChronoField.DAY_OF_MONTH)
-        return "${weekDays[date.dayOfWeek.ordinal]} $d ${hijriMonths[m - 1]} $y هـ"
+    fun h(date: LocalDate, adjust: Int): H {
+        val x = HijrahDate.from(date.plusDays(adjust.toLong()))
+        return H(x.get(ChronoField.YEAR), x.get(ChronoField.MONTH_OF_YEAR), x.get(ChronoField.DAY_OF_MONTH))
+    }
+
+    fun hijriShort(date: LocalDate, adjust: Int): String {
+        val x = h(date, adjust)
+        return Fmt.ar("${x.d} ${hijriMonths[x.m - 1]} ${x.y}")
+    }
+
+    /** "الثلاثاء ٢١ جمادى الآخرة ١٤٤٨ هـ" */
+    fun hijri(date: LocalDate, adjust: Int): String =
+        "${Fmt.weekday(date)} ${hijriShort(date, adjust)} هـ"
+
+    /** التاريخ الميلادي الموافق ليوم هجري (مع مراعاة التعديل). */
+    fun gregOf(y: Int, m: Int, d: Int, adjust: Int): LocalDate =
+        LocalDate.from(HijrahChronology.INSTANCE.date(y, m, d)).minusDays(adjust.toLong())
+
+    fun monthLength(y: Int, m: Int): Int = HijrahChronology.INSTANCE.date(y, m, 1).lengthOfMonth()
+
+    // ---------- المناسبات ----------
+    data class Event(val name: String, val h: H, val date: LocalDate)
+
+    private val eventDefs = listOf(
+        Triple(1, 1, "رأس السنة الهجرية"),
+        Triple(10, 1, "يوم عاشوراء"),
+        Triple(12, 3, "المولد النبوي الشريف"),
+        Triple(1, 7, "بداية شهر رجب"),
+        Triple(27, 7, "الإسراء والمعراج"),
+        Triple(15, 8, "ليلة النصف من شعبان"),
+        Triple(1, 9, "بداية شهر رمضان"),
+        Triple(27, 9, "ليلة القدر (تقريباً)"),
+        Triple(1, 10, "عيد الفطر"),
+        Triple(9, 12, "يوم عرفة"),
+        Triple(10, 12, "عيد الأضحى")
+    )
+
+    fun eventDays(y: Int, m: Int): Set<Int> = eventDefs.filter { it.second == m }.map { it.first }.toSet()
+
+    fun upcomingEvents(today: LocalDate, adjust: Int, count: Int = 3): List<Event> {
+        val y = h(today, adjust).y
+        return (y..y + 1).flatMap { yy ->
+            eventDefs.mapNotNull { (d, m, name) ->
+                runCatching { Event(name, H(yy, m, d), gregOf(yy, m, d, adjust)) }.getOrNull()
+            }
+        }.filter { !it.date.isBefore(today) }.sortedBy { it.date }.take(count)
+    }
+
+    // ---------- رمضان ----------
+    fun isRamadan(date: LocalDate, adjust: Int) = h(date, adjust).m == 9
+
+    /** أول يوم في رمضان الحالي، أو القادم. */
+    fun ramadanStart(today: LocalDate, adjust: Int): LocalDate {
+        val x = h(today, adjust)
+        val y = if (x.m <= 9) x.y else x.y + 1
+        return gregOf(y, 9, 1, adjust)
     }
 }

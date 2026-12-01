@@ -5,48 +5,116 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.os.Build
+import java.time.DayOfWeek
 import java.time.LocalDate
+import java.time.ZoneId
 
 object Scheduler {
     const val EXTRA_PRAYER = "prayer"
     const val EXTRA_KIND = "kind"
-    const val KIND_ADHAN = 0
-    const val KIND_REMINDER = 1
 
-    private fun pi(ctx: Context, p: Prayer, kind: Int): PendingIntent =
+    const val KIND_PRAYER = 0
+    const val KIND_REMINDER = 1
+    const val KIND_FRIDAY = 2
+    const val KIND_KAHF = 3
+    const val KIND_SUHOOR = 4
+    const val KIND_REFRESH = 5
+
+    private const val RC_FRIDAY = 20
+    private const val RC_KAHF = 21
+    private const val RC_SUHOOR = 22
+    private const val RC_REFRESH = 23
+    const val RC_KAHF_SNOOZE = 24
+
+    fun intent(ctx: Context, kind: Int, p: Prayer? = null) =
+        Intent(ctx, AlarmReceiver::class.java).putExtra(EXTRA_KIND, kind).apply {
+            if (p != null) putExtra(EXTRA_PRAYER, p.name)
+        }
+
+    private fun pi(ctx: Context, code: Int, kind: Int, p: Prayer? = null): PendingIntent =
         PendingIntent.getBroadcast(
-            ctx, p.ordinal * 2 + kind,
-            Intent(ctx, AlarmReceiver::class.java).putExtra(EXTRA_PRAYER, p.name).putExtra(EXTRA_KIND, kind),
+            ctx, code, intent(ctx, kind, p),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
-    /** يجدول أقرب أذان وأقرب تذكير لكل صلاة، ويُعاد استدعاؤه بعد كل إطلاق/إقلاع/تغيير إعدادات. */
+    private fun prayerPi(ctx: Context, p: Prayer, kind: Int) = pi(ctx, p.ordinal * 2 + kind, kind, p)
+
+    /** منبّه دقيق يعمل في وضع توفير الطاقة (Doze). */
+    fun exact(ctx: Context, at: Long, pi: PendingIntent) {
+        val am = ctx.getSystemService(AlarmManager::class.java)
+        val ok = Build.VERSION.SDK_INT < 31 || am.canScheduleExactAlarms()
+        if (ok) am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi)
+        else am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi)
+    }
+
+    private fun atMinute(date: LocalDate, minute: Int): Long =
+        date.atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli() + minute * 60_000L
+
+    /**
+     * يجدول أقرب موعد لكل تنبيه، ويُعاد استدعاؤه بعد كل إطلاق، وعند الإقلاع وتغيير الوقت والإعدادات.
+     * ويحدّث أيضاً الشريط الثابت والويدجت.
+     */
     fun scheduleAll(ctx: Context, s: AppSettings) {
         val am = ctx.getSystemService(AlarmManager::class.java)
         val now = System.currentTimeMillis()
+        val today = LocalDate.now()
         val open = PendingIntent.getActivity(
             ctx, 100, Intent(ctx, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE
         )
-        val exactOk = Build.VERSION.SDK_INT < 31 || am.canScheduleExactAlarms()
+
         for (p in Prayer.values()) {
             val ps = s.prayers.getValue(p)
-            val times = PrayerCalc.occurrences(s, p, LocalDate.now())
+            val times = PrayerCalc.occurrences(s, p, today)
+            val prayerPi = prayerPi(ctx, p, KIND_PRAYER)
+            val remPi = prayerPi(ctx, p, KIND_REMINDER)
+            am.cancel(prayerPi); am.cancel(remPi)
 
-            am.cancel(pi(ctx, p, KIND_ADHAN))
-            am.cancel(pi(ctx, p, KIND_REMINDER))
-
-            if (ps.adhanOn) {
-                times.firstOrNull { it > now }?.let {
-                    // setAlarmClock: الأدق، ويعمل في Doze ولا يحتاج صلاحية خاصة
-                    am.setAlarmClock(AlarmManager.AlarmClockInfo(it, open), pi(ctx, p, KIND_ADHAN))
-                }
+            times.firstOrNull { it > now }?.let {
+                // الأذان والاهتزاز: setAlarmClock هو الأدق ولا يحتاج صلاحية خاصة
+                if (ps.mode == AlertMode.SILENT) exact(ctx, it, prayerPi)
+                else am.setAlarmClock(AlarmManager.AlarmClockInfo(it, open), prayerPi)
             }
             if (ps.reminder > 0) {
-                times.map { it - ps.reminder * 60_000L }.firstOrNull { it > now }?.let {
-                    if (exactOk) am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, it, pi(ctx, p, KIND_REMINDER))
-                    else am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, it, pi(ctx, p, KIND_REMINDER))
-                }
+                times.map { it - ps.reminder * 60_000L }.firstOrNull { it > now }?.let { exact(ctx, it, remPi) }
             }
         }
+
+        // الجمعة: تذكير الصلاة قبل أذان الظهر
+        val fridayPi = pi(ctx, RC_FRIDAY, KIND_FRIDAY)
+        am.cancel(fridayPi)
+        if (s.fridayOn) {
+            (0L..7L).map { today.plusDays(it) }.filter { it.dayOfWeek == DayOfWeek.FRIDAY }
+                .map { PrayerCalc.day(s, it).times.getValue(Prayer.DHUHR) - s.fridayMinutes * 60_000L }
+                .firstOrNull { it > now }?.let { exact(ctx, it, fridayPi) }
+        }
+
+        // سورة الكهف
+        val kahfPi = pi(ctx, RC_KAHF, KIND_KAHF)
+        am.cancel(kahfPi)
+        if (s.kahfOn) {
+            (0L..7L).map { today.plusDays(it) }.filter { it.dayOfWeek == DayOfWeek.FRIDAY }
+                .map { atMinute(it, s.kahfMinute) }
+                .firstOrNull { it > now }?.let { exact(ctx, it, kahfPi) }
+        }
+
+        // السحور: قبل الإمساك في أيام رمضان
+        val suhoorPi = pi(ctx, RC_SUHOOR, KIND_SUHOOR)
+        am.cancel(suhoorPi)
+        if (s.suhoorOn) {
+            (0L..400L).asSequence().map { today.plusDays(it) }
+                .filter { PrayerCalc.isRamadan(it, s.hijriAdjust) }
+                .map { PrayerCalc.day(s, it).imsak - s.suhoorMinutes * 60_000L }
+                .firstOrNull { it > now }?.let { exact(ctx, it, suhoorPi) }
+        }
+
+        // تحديث التاريخ في الشريط والويدجت بعد منتصف الليل
+        val refreshPi = pi(ctx, RC_REFRESH, KIND_REFRESH)
+        am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, atMinute(today.plusDays(1), 1), refreshPi)
+
+        Notifier.updateBar(ctx, s)
+        Widgets.updateAll(ctx, s)
     }
+
+    fun snoozeKahf(ctx: Context) =
+        exact(ctx, System.currentTimeMillis() + 60 * 60_000L, pi(ctx, RC_KAHF_SNOOZE, KIND_KAHF))
 }
