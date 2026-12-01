@@ -6,22 +6,55 @@ import android.appwidget.AppWidgetProvider
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.res.ColorStateList
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.RectF
+import android.content.res.Configuration
+import android.os.Build
 import android.os.SystemClock
 import android.widget.RemoteViews
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
+import com.muezzin.app.ui.Palette
+import com.muezzin.app.ui.paletteFor
 import java.time.LocalDate
+import java.time.LocalTime
+
+/** ألوان الويدجت والشريط: نفس نمط التطبيق ومظهره (فاتح/داكن/تلقائي/النظام). */
+class WTheme(ctx: Context, s: AppSettings) {
+    val light = paletteFor(s.colorTheme, false)
+    val dark = paletteFor(s.colorTheme, true)
+    /** عند "حسب النظام" نمرر اللونين ليبدّلهما النظام بنفسه (أندرويد ١٢+). */
+    val dual = !s.autoTheme && s.theme == ThemeMode.SYSTEM
+    private val nowDark = when {
+        s.autoTheme -> LocalTime.now().let { isNight(it.hour * 60 + it.minute, s.darkFrom, s.darkTo) }
+        s.theme == ThemeMode.DARK -> true
+        s.theme == ThemeMode.LIGHT -> false
+        else -> (ctx.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
+    }
+    val cur = if (nowDark) dark else light
+
+    fun text(v: RemoteViews, id: Int, pick: (Palette) -> Color) {
+        if (dual && Build.VERSION.SDK_INT >= 31) v.setColorInt(id, "setTextColor", pick(light).toArgb(), pick(dark).toArgb())
+        else v.setTextColor(id, pick(cur).toArgb())
+    }
+
+    fun tint(v: RemoteViews, id: Int, pick: (Palette) -> Color) {
+        if (Build.VERSION.SDK_INT >= 31) {
+            val l = if (dual) pick(light) else pick(cur)
+            val d = if (dual) pick(dark) else pick(cur)
+            v.setColorStateList(id, "setBackgroundTintList", ColorStateList.valueOf(l.toArgb()), ColorStateList.valueOf(d.toArgb()))
+        } else v.setInt(id, "setBackgroundColor", pick(cur).toArgb())
+    }
+}
 
 /**
  * ويدجت الشاشة الرئيسية. العدّاد التنازلي Chronometer يعمل بنفسه،
  * والبيانات تتحدّث مع كل منبّه (كل صلاة ومنتصف الليل) وعند فتح التطبيق.
  */
 object Widgets {
-    private const val LAVENDER = 0xFF9D8DF1.toInt()
-    private const val TEXT_DARK = 0xFFF5F3FF.toInt()
-    private const val MUTED_DARK = 0xFFA9A6C8.toInt()
-    private const val WHITE = 0xFFFFFFFF.toInt()
-    private const val TEXT_LIGHT = 0xFF1A1740.toInt()
-    private const val MUTED_LIGHT = 0xFF5E5A80.toInt()
-
     fun updateAll(ctx: Context, s: AppSettings) {
         val mgr = AppWidgetManager.getInstance(ctx)
         fun ids(c: Class<*>) = mgr.getAppWidgetIds(ComponentName(ctx, c))
@@ -36,25 +69,52 @@ object Widgets {
         ctx, 0, Intent(ctx, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE
     )
 
-    private fun RemoteViews.countdown(id: Int, target: Long) {
+    private fun RemoteViews.countdown(id: Int, target: Long, format: String? = null) {
         val base = SystemClock.elapsedRealtime() + (target - System.currentTimeMillis())
-        setChronometer(id, base, null, true)
+        setChronometer(id, base, format, true)
         setChronometerCountDown(id, true)
     }
 
-    private val cells = listOf(R.id.cell0, R.id.cell1, R.id.cell2, R.id.cell3, R.id.cell4)
-    private val names = listOf(R.id.name0, R.id.name1, R.id.name2, R.id.name3, R.id.name4)
-    private val timesIds = listOf(R.id.time0, R.id.time1, R.id.time2, R.id.time3, R.id.time4)
+    private val cells = listOf(R.id.cell0, R.id.cell1, R.id.cell2, R.id.cell3, R.id.cell4, R.id.cell5)
+    private val names = listOf(R.id.name0, R.id.name1, R.id.name2, R.id.name3, R.id.name4, R.id.name5)
+    private val timesIds = listOf(R.id.time0, R.id.time1, R.id.time2, R.id.time3, R.id.time4, R.id.time5)
+
+    /** ربع حلقة في الزاوية: مسار باهت وفوقه التقدّم بين الصلاة السابقة والقادمة. */
+    private fun ring(ctx: Context, color: Int, progress: Float): Bitmap {
+        val d = ctx.resources.displayMetrics.density
+        val size = (72 * d).toInt()
+        val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        val c = Canvas(bmp)
+        val w = 14 * d
+        val r = 56 * d
+        val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = w }
+        val box = RectF(-r, size - r, r, size + r)
+        p.color = color; p.alpha = 60
+        c.drawArc(box, 270f, 90f, false, p)
+        p.color = color; p.alpha = 255
+        c.drawArc(box, 270f, 90f * progress.coerceAtLeast(0.02f), false, p)
+        return bmp
+    }
 
     fun next(ctx: Context, s: AppSettings) = RemoteViews(ctx.packageName, R.layout.widget_next).apply {
+        val t = WTheme(ctx, s)
         val n = PrayerCalc.next(s)
         setTextViewText(R.id.prayer, n.prayer.ar)
         setTextViewText(R.id.time, Fmt.time(n.time))
-        countdown(R.id.countdown, n.time)
+        countdown(R.id.countdown, n.time, "بعد %s")
+        t.tint(this, R.id.root) { it.card }
+        setImageViewBitmap(R.id.ring, ring(ctx, t.cur.accent.toArgb(), n.progress(System.currentTimeMillis())))
+        setInt(R.id.moon, "setColorFilter", t.cur.accentText.toArgb())
+        t.text(this, R.id.lbl) { it.accentText }
+        t.text(this, R.id.prayer) { it.text }
+        t.text(this, R.id.time) { it.muted }
+        t.tint(this, R.id.countdown) { it.accent }
+        t.text(this, R.id.countdown) { it.on }
         setOnClickPendingIntent(R.id.root, open(ctx))
     }
 
     fun times(ctx: Context, s: AppSettings) = RemoteViews(ctx.packageName, R.layout.widget_times).apply {
+        val t = WTheme(ctx, s)
         val today = LocalDate.now()
         val n = PrayerCalc.next(s)
         val day = PrayerCalc.day(s, today)
@@ -62,29 +122,41 @@ object Widgets {
         setTextViewText(R.id.sub, "${s.place}، ${Fmt.weekday(today)}")
         setTextViewText(R.id.nextLabel, "${n.prayer.ar} بعد")
         countdown(R.id.countdown, n.time)
+        t.tint(this, R.id.root) { it.card }
+        t.text(this, R.id.hijri) { it.accentText }
+        t.text(this, R.id.sub) { it.muted }
+        t.text(this, R.id.nextLabel) { it.muted }
+        t.text(this, R.id.countdown) { it.text }
         Prayer.values().forEachIndexed { i, p ->
             val active = p == n.prayer
             setTextViewText(names[i], p.ar)
             setTextViewText(timesIds[i], Fmt.time(day.times.getValue(p), false))
-            setInt(cells[i], "setBackgroundResource", if (active) R.drawable.w_cell_active else R.drawable.w_cell)
-            setTextColor(names[i], if (active) WHITE else MUTED_DARK)
-            setTextColor(timesIds[i], if (active) WHITE else TEXT_DARK)
+            t.tint(this, cells[i]) { if (active) it.accent else it.card2 }
+            t.text(this, names[i]) { if (active) it.on else it.muted }
+            t.text(this, timesIds[i]) { if (active) it.on else it.text }
         }
         setOnClickPendingIntent(R.id.root, open(ctx))
     }
 
     fun list(ctx: Context, s: AppSettings) = RemoteViews(ctx.packageName, R.layout.widget_list).apply {
+        val t = WTheme(ctx, s)
         val n = PrayerCalc.next(s)
         val day = PrayerCalc.day(s, LocalDate.now())
         setTextViewText(R.id.prayer, "${n.prayer.ar}، ${Fmt.time(n.time)}")
         countdown(R.id.countdown, n.time)
+        t.tint(this, R.id.root) { it.card }
+        t.text(this, R.id.lbl) { it.accentText }
+        t.text(this, R.id.prayer) { it.text }
+        t.tint(this, R.id.countdown) { it.accent }
+        t.text(this, R.id.countdown) { it.on }
         Prayer.values().forEachIndexed { i, p ->
             val active = p == n.prayer
             setTextViewText(names[i], p.ar)
             setTextViewText(timesIds[i], Fmt.time(day.times.getValue(p)))
-            setInt(cells[i], "setBackgroundResource", if (active) R.drawable.w_row_active_light else 0)
-            setTextColor(names[i], if (active) TEXT_LIGHT else MUTED_LIGHT)
-            setTextColor(timesIds[i], if (active) TEXT_LIGHT else MUTED_LIGHT)
+            setInt(cells[i], "setBackgroundResource", if (active) R.drawable.w_row else 0)
+            if (active) t.tint(this, cells[i]) { it.accent }
+            t.text(this, names[i]) { if (active) it.on else it.muted }
+            t.text(this, timesIds[i]) { if (active) it.on else it.text }
         }
         setOnClickPendingIntent(R.id.root, open(ctx))
     }

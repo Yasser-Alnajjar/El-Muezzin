@@ -29,6 +29,25 @@ class AlarmReceiver : BroadcastReceiver() {
             ACTION_BAR_DISMISSED -> {
                 async(ctx) { Notifier.updateBar(ctx, it) }; return
             }
+            ACTION_PRAYED -> {
+                val p = intent.getStringExtra(Scheduler.EXTRA_PRAYER)?.let { runCatching { Prayer.valueOf(it) }.getOrNull() }
+                val date = intent.getStringExtra(EXTRA_DATE)?.let { runCatching { java.time.LocalDate.parse(it) }.getOrNull() }
+                    ?: java.time.LocalDate.now()
+                if (p != null) {
+                    ctx.stopService(Intent(ctx, AdhanService::class.java))
+                    ctx.getSystemService(NotificationManager::class.java).cancel(Notifier.prayerId(p))
+                    val result = goAsync()
+                    kotlinx.coroutines.CoroutineScope(Dispatchers.IO).launch {
+                        try { Store(ctx).markPrayer(date, p) } finally { result.finish() }
+                    }
+                }
+                return
+            }
+            ACTION_QUIET -> {
+                ctx.stopService(Intent(ctx, AdhanService::class.java))
+                Quiet.start(ctx); return
+            }
+            ACTION_QUIET_END -> { Quiet.restore(ctx); return }
             ACTION_KAHF_SNOOZE -> {
                 ctx.getSystemService(NotificationManager::class.java).cancel(Notifier.ID_KAHF)
                 Scheduler.snoozeKahf(ctx); return
@@ -38,8 +57,12 @@ class AlarmReceiver : BroadcastReceiver() {
             ?.let { runCatching { Prayer.valueOf(it) }.getOrNull() }
         val kind = intent.getIntExtra(Scheduler.EXTRA_KIND, Scheduler.KIND_PRAYER)
 
+        // لو الساعة اتغيّرت والمنبّه وصل بعد موعده أو قبله بكثير، لا نشغّل أذاناً أو تذكيراً بأثر رجعي
+        val at = intent.getLongExtra(Scheduler.EXTRA_AT, 0L)
+        val stale = at > 0 && kotlin.math.abs(System.currentTimeMillis() - at) > Scheduler.MAX_OFF_MS
+
         async(ctx) { s ->
-            when (kind) {
+            if (!stale) when (kind) {
                 Scheduler.KIND_PRAYER -> if (prayer != null) {
                     when (s.prayers.getValue(prayer).mode) {
                         AlertMode.ADHAN -> ContextCompat.startForegroundService(
@@ -63,12 +86,17 @@ class AlarmReceiver : BroadcastReceiver() {
         const val ACTION_KAHF_DONE = "com.muezzin.app.KAHF_DONE"
         const val ACTION_KAHF_SNOOZE = "com.muezzin.app.KAHF_SNOOZE"
         const val ACTION_BAR_DISMISSED = "com.muezzin.app.BAR_DISMISSED"
+        const val ACTION_PRAYED = "com.muezzin.app.PRAYED"
+        const val ACTION_QUIET = "com.muezzin.app.QUIET"
+        const val ACTION_QUIET_END = "com.muezzin.app.QUIET_END"
+        const val EXTRA_DATE = "date"
     }
 }
 
 /** إعادة الجدولة بعد إعادة التشغيل أو تغيير الوقت/المنطقة الزمنية أو تحديث التطبيق. */
 class BootReceiver : BroadcastReceiver() {
     override fun onReceive(ctx: Context, intent: Intent) {
+        Quiet.onBoot(ctx)
         async(ctx) { Scheduler.scheduleAll(ctx, it) }
     }
 }

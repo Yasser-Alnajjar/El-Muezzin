@@ -12,6 +12,7 @@ import android.net.Uri
 import android.os.SystemClock
 import android.view.View
 import android.widget.RemoteViews
+import androidx.compose.ui.graphics.toArgb
 import androidx.core.app.NotificationCompat
 import java.time.LocalDate
 
@@ -22,6 +23,7 @@ object Notifier {
     const val CH_REMINDER = "reminder"
     const val CH_PRAYER_REMINDER = "prayer_reminder"
     const val CH_BAR = "bar"
+    const val CH_QUIET = "quiet"
 
     const val ID_ADHAN = 1
     const val ID_BAR = 2
@@ -55,6 +57,9 @@ object Notifier {
                     )
                     enableVibration(false)
                 },
+                NotificationChannel(CH_QUIET, "كتم الموبايل", NotificationManager.IMPORTANCE_LOW).apply {
+                    setSound(null, null); enableVibration(false); setShowBadge(false)
+                },
                 NotificationChannel(CH_BAR, "شريط المواقيت الثابت", NotificationManager.IMPORTANCE_LOW).apply {
                     setSound(null, null); enableVibration(false); setShowBadge(false)
                 }
@@ -71,6 +76,65 @@ object Notifier {
         .setColor(ACCENT)
         .setContentIntent(openApp(ctx))
 
+    fun prayerId(p: Prayer) = 100 + p.ordinal
+
+    /** زر "صليت": يسجّل الصلاة في السجل من الإشعار. */
+    private fun prayedAction(ctx: Context, p: Prayer) = NotificationCompat.Action(
+        0, "صليت",
+        PendingIntent.getBroadcast(
+            ctx, 420 + p.ordinal,
+            Intent(ctx, AlarmReceiver::class.java).setAction(AlarmReceiver.ACTION_PRAYED)
+                .putExtra(Scheduler.EXTRA_PRAYER, p.name)
+                .putExtra(AlarmReceiver.EXTRA_DATE, LocalDate.now().toString()),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+        )
+    )
+
+    /** زر "صامت ٣٠ دقيقة"؛ لو صلاحية عدم الإزعاج غير ممنوحة يفتح شاشة منحها. */
+    private fun quietAction(ctx: Context) =
+        if (Quiet.granted(ctx)) NotificationCompat.Action(
+            0, "صامت ${Fmt.ar(Quiet.MINUTES)} دقيقة",
+            PendingIntent.getBroadcast(
+                ctx, 410 + 1, Intent(ctx, AlarmReceiver::class.java).setAction(AlarmReceiver.ACTION_QUIET),
+                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+            )
+        ) else NotificationCompat.Action(
+            0, "السماح بكتم الموبايل",
+            PendingIntent.getActivity(
+                ctx, 412, Intent(android.provider.Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                PendingIntent.FLAG_IMMUTABLE
+            )
+        )
+
+    /** إشعار الكتم النشط، مع زر لإلغائه قبل انتهاء المدة. */
+    fun quiet(ctx: Context, until: Long) = post(
+        ctx, Quiet.ID_QUIET,
+        base(ctx, CH_QUIET)
+            .setContentTitle("الموبايل صامت حتى ${Fmt.time(until)}")
+            .setContentText("سيرجع الصوت تلقائياً")
+            .setOngoing(true)
+            .setShowWhen(false)
+            .addAction(0, "إلغاء الصمت", PendingIntent.getBroadcast(
+                ctx, 413, Intent(ctx, AlarmReceiver::class.java).setAction(AlarmReceiver.ACTION_QUIET_END),
+                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+            ))
+            .build()
+    )
+
+    /** بعد انتهاء الأذان يختفي إشعاره، فنترك هذا ليبقى زر التسجيل والكتم. */
+    fun afterAdhan(ctx: Context, p: Prayer) = post(
+        ctx, prayerId(p),
+        base(ctx, CH_SILENT)
+            .setContentTitle("هل صلّيت ${p.ar}؟")
+            .setContentText("سجّلها في سجلك")
+            .setAutoCancel(true)
+            .setTimeoutAfter(3 * 60 * 60_000L)
+            .addAction(prayedAction(ctx, p))
+            .addAction(quietAction(ctx))
+            .build()
+    )
+
     private fun post(ctx: Context, id: Int, n: Notification) {
         ensureChannels(ctx)
         runCatching { ctx.getSystemService(NotificationManager::class.java).notify(id, n) }
@@ -85,15 +149,19 @@ object Notifier {
             .setOngoing(true)
             .setShowWhen(false)
             .addAction(0, "إيقاف", stop)
+            .addAction(prayedAction(ctx, p))
+            .addAction(quietAction(ctx))
             .build()
 
     /** دخول الوقت بدون أذان: اهتزاز أو صامت. */
     fun prayer(ctx: Context, p: Prayer, vibrate: Boolean) = post(
-        ctx, 100 + p.ordinal,
+        ctx, prayerId(p),
         base(ctx, if (vibrate) CH_VIBRATE else CH_SILENT)
             .setContentTitle("حان الآن موعد صلاة ${p.ar}")
             .setAutoCancel(true)
             .setCategory(NotificationCompat.CATEGORY_REMINDER)
+            .addAction(prayedAction(ctx, p))
+            .addAction(quietAction(ctx))
             .build()
     )
 
@@ -103,6 +171,7 @@ object Notifier {
             .setContentTitle("اقترب موعد صلاة ${p.ar}")
             .setContentText("بعد ${Fmt.ar(minutes)} دقيقة")
             .setAutoCancel(true)
+            .addAction(quietAction(ctx))
             .build()
     )
 
@@ -112,6 +181,7 @@ object Notifier {
             .setContentTitle("جمعة مباركة: صلاة الجمعة")
             .setContentText("الأذان بعد ${Fmt.ar(minutes)} دقيقة، بادر بالذهاب إلى المسجد")
             .setAutoCancel(true)
+            .addAction(quietAction(ctx))
             .build()
     )
 
@@ -162,19 +232,27 @@ object Notifier {
             }
         }
         big.setProgressBar(R.id.progress, 1000, (next.progress(now) * 1000).toInt(), false)
-        val cells = listOf(R.id.cell0, R.id.cell1, R.id.cell2, R.id.cell3, R.id.cell4)
-        val names = listOf(R.id.name0, R.id.name1, R.id.name2, R.id.name3, R.id.name4)
-        val times = listOf(R.id.time0, R.id.time1, R.id.time2, R.id.time3, R.id.time4)
+        val th = WTheme(ctx, s)
+        for (v in listOf(small, big)) th.text(v, R.id.countdown) { it.accentText }
+        if (android.os.Build.VERSION.SDK_INT >= 31)
+            big.setColorStateList(R.id.progress, "setProgressTintList",
+                android.content.res.ColorStateList.valueOf(th.cur.accent.toArgb()),
+                android.content.res.ColorStateList.valueOf(th.cur.accent.toArgb()))
+        val cells = listOf(R.id.cell0, R.id.cell1, R.id.cell2, R.id.cell3, R.id.cell4, R.id.cell5)
+        val names = listOf(R.id.name0, R.id.name1, R.id.name2, R.id.name3, R.id.name4, R.id.name5)
+        val times = listOf(R.id.time0, R.id.time1, R.id.time2, R.id.time3, R.id.time4, R.id.time5)
         Prayer.values().forEachIndexed { i, p ->
             big.setTextViewText(names[i], p.ar)
             big.setTextViewText(times[i], Fmt.time(day.times.getValue(p), false))
             if (p == next.prayer) {
-                big.setInt(cells[i], "setBackgroundResource", R.drawable.w_cell_active)
-                big.setTextColor(names[i], 0xFFFFFFFF.toInt())
-                big.setTextColor(times[i], 0xFFFFFFFF.toInt())
+                big.setInt(cells[i], "setBackgroundResource", R.drawable.w_cell)
+                th.tint(big, cells[i]) { it.accent }
+                th.text(big, names[i]) { it.on }
+                th.text(big, times[i]) { it.on }
             }
         }
         val n = base(ctx, CH_BAR)
+            .setColor(th.cur.accent.toArgb())
             .setStyle(NotificationCompat.DecoratedCustomViewStyle())
             .setCustomContentView(small)
             .setCustomBigContentView(big)

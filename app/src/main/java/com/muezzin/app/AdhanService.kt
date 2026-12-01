@@ -18,6 +18,7 @@ class AdhanService : Service() {
     private var player: MediaPlayer? = null
     private var session: MediaSession? = null
     private var wake: PowerManager.WakeLock? = null
+    private var prayer: Prayer? = null
 
     override fun onBind(i: Intent?): IBinder? = null
 
@@ -27,6 +28,7 @@ class AdhanService : Service() {
         }
         val prayer = runCatching { Prayer.valueOf(intent?.getStringExtra(Scheduler.EXTRA_PRAYER)!!) }
             .getOrDefault(Prayer.FAJR)
+        this.prayer = prayer
         Notifier.ensureChannels(this)
         val stop = PendingIntent.getService(
             this, 1, Intent(this, AdhanService::class.java).setAction(ACTION_STOP), PendingIntent.FLAG_IMMUTABLE
@@ -108,6 +110,7 @@ class AdhanService : Service() {
     private fun stopAdhan() {
         releaseAll()
         stopForeground(STOP_FOREGROUND_REMOVE)
+        prayer?.let { Notifier.afterAdhan(this, it) }
         stopSelf()
     }
 

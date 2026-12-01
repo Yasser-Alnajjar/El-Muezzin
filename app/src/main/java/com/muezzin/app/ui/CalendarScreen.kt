@@ -50,13 +50,13 @@ fun CalendarScreen(s: AppSettings, open: (Page) -> Unit) {
     val lead = (first.dayOfWeek.value + 1) % 7 // السبت أول الأسبوع
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp)) {
-        Row(Modifier.fillMaxWidth().height(40.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().heightIn(min = 40.dp), verticalAlignment = Alignment.CenterVertically) {
             Text("التقويم", Modifier.weight(1f), fontSize = 22.sp, fontWeight = FontWeight.Bold, color = P.accentText)
             Text("أم القرى، تعديل ${Fmt.ar(adj)} يوم", fontSize = 13.sp, color = P.muted)
         }
         Spacer(Modifier.height(10.dp))
         Row(
-            Modifier.fillMaxWidth().height(64.dp).clip(RoundedCornerShape(18.dp)).background(P.card).padding(horizontal = 4.dp),
+            Modifier.fillMaxWidth().heightIn(min = 64.dp).clip(RoundedCornerShape(18.dp)).background(P.card).padding(horizontal = 4.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             IconButton(onClick = { offset-- }) { Icon(Icons.Filled.ChevronRight, "الشهر السابق", tint = P.muted) }
@@ -88,7 +88,7 @@ fun CalendarScreen(s: AppSettings, open: (Page) -> Unit) {
                     val isToday = g == today
                     val fri = col == 6
                     Column(
-                        Modifier.weight(1f).height(46.dp).clip(RoundedCornerShape(12.dp))
+                        Modifier.weight(1f).heightIn(min = 46.dp).clip(RoundedCornerShape(12.dp))
                             .background(if (isToday) P.accent else P.card),
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.Center
@@ -111,7 +111,7 @@ fun CalendarScreen(s: AppSettings, open: (Page) -> Unit) {
             upcoming.forEach { e ->
                 val days = ChronoUnit.DAYS.between(today, e.date)
                 Row(
-                    Modifier.fillMaxWidth().height(58.dp).clip(RoundedCornerShape(16.dp)).background(P.card).padding(horizontal = 14.dp),
+                    Modifier.fillMaxWidth().heightIn(min = 58.dp).clip(RoundedCornerShape(16.dp)).background(P.card).padding(horizontal = 14.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Column(Modifier.weight(1f)) {
@@ -125,7 +125,7 @@ fun CalendarScreen(s: AppSettings, open: (Page) -> Unit) {
             val ramadan = PrayerCalc.isRamadan(today, adj)
             val start = PrayerCalc.ramadanStart(today, adj)
             Row(
-                Modifier.fillMaxWidth().height(58.dp).clip(RoundedCornerShape(16.dp)).background(P.accent)
+                Modifier.fillMaxWidth().heightIn(min = 58.dp).clip(RoundedCornerShape(16.dp)).background(P.accent)
                     .clickable { open(Page.RAMADAN) }.padding(horizontal = 14.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {

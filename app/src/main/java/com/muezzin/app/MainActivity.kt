@@ -22,7 +22,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             val settings by store.flow.collectAsState(initial = null)
             val s = settings ?: return@setContent
-            val dark = isDark(s.theme)
+            val dark = isDark(s)
             val view = LocalView.current
             SideEffect {
                 WindowCompat.getInsetsController(window, view).apply {
@@ -30,7 +30,7 @@ class MainActivity : ComponentActivity() {
                     isAppearanceLightNavigationBars = !dark
                 }
             }
-            MuezzinTheme(s.theme) { App(store, s) }
+            MuezzinTheme(dark, s.colorTheme, s.fontScale) { App(store, s) }
         }
     }
 }

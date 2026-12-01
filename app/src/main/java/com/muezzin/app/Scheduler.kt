@@ -12,6 +12,9 @@ import java.time.ZoneId
 object Scheduler {
     const val EXTRA_PRAYER = "prayer"
     const val EXTRA_KIND = "kind"
+    /** الوقت المقرّر للتنبيه. لو وصل المنبّه بعده أو قبله بكثير (تغيير الساعة) نتجاهله. */
+    const val EXTRA_AT = "at"
+    const val MAX_OFF_MS = 15 * 60_000L
 
     const val KIND_PRAYER = 0
     const val KIND_REMINDER = 1
@@ -26,18 +29,19 @@ object Scheduler {
     private const val RC_REFRESH = 23
     const val RC_KAHF_SNOOZE = 24
 
-    fun intent(ctx: Context, kind: Int, p: Prayer? = null) =
+    fun intent(ctx: Context, kind: Int, p: Prayer? = null, at: Long = 0L) =
         Intent(ctx, AlarmReceiver::class.java).putExtra(EXTRA_KIND, kind).apply {
             if (p != null) putExtra(EXTRA_PRAYER, p.name)
+            if (at > 0) putExtra(EXTRA_AT, at)
         }
 
-    private fun pi(ctx: Context, code: Int, kind: Int, p: Prayer? = null): PendingIntent =
+    private fun pi(ctx: Context, code: Int, kind: Int, p: Prayer? = null, at: Long = 0L): PendingIntent =
         PendingIntent.getBroadcast(
-            ctx, code, intent(ctx, kind, p),
+            ctx, code, intent(ctx, kind, p, at),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
-    private fun prayerPi(ctx: Context, p: Prayer, kind: Int) = pi(ctx, p.ordinal * 2 + kind, kind, p)
+    private fun prayerPi(ctx: Context, p: Prayer, kind: Int, at: Long = 0L) = pi(ctx, p.ordinal * 2 + kind, kind, p, at)
 
     /** منبّه دقيق يعمل في وضع توفير الطاقة (Doze). */
     fun exact(ctx: Context, at: Long, pi: PendingIntent) {
@@ -71,11 +75,13 @@ object Scheduler {
 
             times.firstOrNull { it > now }?.let {
                 // الأذان والاهتزاز: setAlarmClock هو الأدق ولا يحتاج صلاحية خاصة
-                if (ps.mode == AlertMode.SILENT) exact(ctx, it, prayerPi)
-                else am.setAlarmClock(AlarmManager.AlarmClockInfo(it, open), prayerPi)
+                val timed = prayerPi(ctx, p, KIND_PRAYER, it)
+                if (ps.mode == AlertMode.SILENT) exact(ctx, it, timed)
+                else am.setAlarmClock(AlarmManager.AlarmClockInfo(it, open), timed)
             }
             if (ps.reminder > 0) {
-                times.map { it - ps.reminder * 60_000L }.firstOrNull { it > now }?.let { exact(ctx, it, remPi) }
+                times.map { it - ps.reminder * 60_000L }.firstOrNull { it > now }
+                    ?.let { exact(ctx, it, prayerPi(ctx, p, KIND_REMINDER, it)) }
             }
         }
 
@@ -85,7 +91,7 @@ object Scheduler {
         if (s.fridayOn) {
             (0L..7L).map { today.plusDays(it) }.filter { it.dayOfWeek == DayOfWeek.FRIDAY }
                 .map { PrayerCalc.day(s, it).times.getValue(Prayer.DHUHR) - s.fridayMinutes * 60_000L }
-                .firstOrNull { it > now }?.let { exact(ctx, it, fridayPi) }
+                .firstOrNull { it > now }?.let { exact(ctx, it, pi(ctx, RC_FRIDAY, KIND_FRIDAY, at = it)) }
         }
 
         // سورة الكهف
@@ -94,7 +100,7 @@ object Scheduler {
         if (s.kahfOn) {
             (0L..7L).map { today.plusDays(it) }.filter { it.dayOfWeek == DayOfWeek.FRIDAY }
                 .map { atMinute(it, s.kahfMinute) }
-                .firstOrNull { it > now }?.let { exact(ctx, it, kahfPi) }
+                .firstOrNull { it > now }?.let { exact(ctx, it, pi(ctx, RC_KAHF, KIND_KAHF, at = it)) }
         }
 
         // السحور: قبل الإمساك في أيام رمضان
@@ -104,17 +110,23 @@ object Scheduler {
             (0L..400L).asSequence().map { today.plusDays(it) }
                 .filter { PrayerCalc.isRamadan(it, s.hijriAdjust) }
                 .map { PrayerCalc.day(s, it).imsak - s.suhoorMinutes * 60_000L }
-                .firstOrNull { it > now }?.let { exact(ctx, it, suhoorPi) }
+                .firstOrNull { it > now }?.let { exact(ctx, it, pi(ctx, RC_SUHOOR, KIND_SUHOOR, at = it)) }
         }
 
         // تحديث التاريخ في الشريط والويدجت بعد منتصف الليل
         val refreshPi = pi(ctx, RC_REFRESH, KIND_REFRESH)
-        am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, atMinute(today.plusDays(1), 1), refreshPi)
+        // وقت تبديل المظهر التلقائي (داكن/فاتح) علشان الويدجت والشريط يتبدّلوا في وقتهم
+        val switches = if (s.autoTheme) listOf(today, today.plusDays(1))
+            .flatMap { d -> listOf(atMinute(d, s.darkFrom), atMinute(d, s.darkTo)) }.filter { it > now } else emptyList()
+        val refreshAt = (switches + atMinute(today.plusDays(1), 1) + (now + 15 * 60_000L)).min()
+        am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, refreshAt, refreshPi)
 
         Notifier.updateBar(ctx, s)
         Widgets.updateAll(ctx, s)
     }
 
-    fun snoozeKahf(ctx: Context) =
-        exact(ctx, System.currentTimeMillis() + 60 * 60_000L, pi(ctx, RC_KAHF_SNOOZE, KIND_KAHF))
+    fun snoozeKahf(ctx: Context) {
+        val at = System.currentTimeMillis() + 60 * 60_000L
+        exact(ctx, at, pi(ctx, RC_KAHF_SNOOZE, KIND_KAHF, at = at))
+    }
 }

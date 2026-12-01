@@ -9,6 +9,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CalendarMonth
+import androidx.compose.material.icons.filled.MenuBook
 import androidx.compose.material.icons.filled.Explore
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Tune
@@ -24,16 +25,19 @@ import com.muezzin.app.AppSettings
 import com.muezzin.app.Scheduler
 import com.muezzin.app.Store
 
-enum class Tab(val label: String) { TIMES("المواقيت"), QIBLA("القبلة"), CALENDAR("التقويم"), SETTINGS("الإعدادات") }
+enum class Tab(val label: String) { TIMES("المواقيت"), AZKAR("الأذكار"), QIBLA("القبلة"), CALENDAR("التقويم"), SETTINGS("الإعدادات") }
 
 /** الصفحات الفرعية، كل قسم في صفحة لوحده. */
-enum class Page { LOCATION, ADHAN, AUDIO, REMINDERS, APPEARANCE, RAMADAN }
+enum class Page { LOCATION, ADHAN, AUDIO, REMINDERS, APPEARANCE, RAMADAN, ABOUT, SUPPORT }
 
 @Composable
 fun App(store: Store, s: AppSettings) {
     val ctx = LocalContext.current
     var tab by rememberSaveable { mutableStateOf(Tab.TIMES) }
-    var page by rememberSaveable { mutableStateOf<Page?>(null) }
+    // مكدّس الصفحات الفرعية المفتوحة
+    var pageStack by rememberSaveable { mutableStateOf(intArrayOf()) }
+    val page: Page? = pageStack.lastOrNull()?.let { Page.values()[it] }
+    var azkarCat by rememberSaveable { mutableStateOf<String?>(null) }
 
     val notifPerm = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
         Scheduler.scheduleAll(ctx, s)
@@ -44,11 +48,23 @@ fun App(store: Store, s: AppSettings) {
     // أي تغيير في الإعدادات يعيد الجدولة ويحدّث الشريط الثابت والويدجت
     LaunchedEffect(s) { Scheduler.scheduleAll(ctx, s) }
 
-    BackHandler(enabled = page != null) { page = null }
+    // زرار الرجوع: يرجّع خطوة واحدة داخل الصفحات الفرعية. وفي أي تبويب رئيسي يظهر تنبيه "اضغط مرتين للخروج".
+    // ضغطتين ورا بعض (خلال ثانيتين) في أي مكان يخرجوا من التطبيق.
+    var lastBack by remember { mutableLongStateOf(0L) }
+    BackHandler {
+        val now = android.os.SystemClock.elapsedRealtime()
+        if (now - lastBack < 2000) { (ctx as? android.app.Activity)?.finish(); return@BackHandler }
+        lastBack = now
+        when {
+            azkarCat != null -> azkarCat = null
+            pageStack.isNotEmpty() -> pageStack = pageStack.copyOf(pageStack.size - 1)
+            else -> android.widget.Toast.makeText(ctx, "اضغط مرتين للخروج", android.widget.Toast.LENGTH_SHORT).show()
+        }
+    }
 
-    val open: (Page) -> Unit = { page = it }
-    val back: () -> Unit = { page = null }
-    val showNav = page == null || page == Page.RAMADAN
+    val open: (Page) -> Unit = { pageStack = pageStack + it.ordinal }
+    val back: () -> Unit = { pageStack = pageStack.copyOf(maxOf(pageStack.size - 1, 0)) }
+    val showNav = (page == null && azkarCat == null) || page == Page.RAMADAN
 
     Scaffold(
         containerColor = P.bg,
@@ -57,6 +73,7 @@ fun App(store: Store, s: AppSettings) {
                 Tab.values().forEach { t ->
                     val icon = when (t) {
                         Tab.TIMES -> Icons.Filled.Schedule
+                        Tab.AZKAR -> Icons.Filled.MenuBook
                         Tab.QIBLA -> Icons.Filled.Explore
                         Tab.CALENDAR -> Icons.Filled.CalendarMonth
                         Tab.SETTINGS -> Icons.Filled.Tune
@@ -64,7 +81,9 @@ fun App(store: Store, s: AppSettings) {
                     val selected = tab == t && page == null || (t == Tab.CALENDAR && page == Page.RAMADAN)
                     NavigationBarItem(
                         selected = selected,
-                        onClick = { tab = t; page = null },
+                        onClick = {
+                            tab = t; pageStack = intArrayOf(); azkarCat = null
+                        },
                         icon = { Icon(icon, null) },
                         label = { Text(t.label, fontSize = 13.sp, fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal) },
                         colors = NavigationBarItemDefaults.colors(
@@ -86,8 +105,13 @@ fun App(store: Store, s: AppSettings) {
                 Page.REMINDERS -> RemindersPage(s, store, back, open)
                 Page.APPEARANCE -> AppearancePage(s, store, back)
                 Page.RAMADAN -> RamadanScreen(s, store, back)
+                Page.ABOUT -> AboutPage(back)
+                Page.SUPPORT -> SupportPage(back)
                 null -> when (tab) {
-                    Tab.TIMES -> TimesScreen(s, open)
+                    Tab.TIMES -> TimesScreen(s, store, open)
+                    Tab.AZKAR -> azkarCat.let { c ->
+                        if (c == null) AzkarHome(store) { azkarCat = it } else AzkarReader(c, store, s.fontScale) { azkarCat = null }
+                    }
                     Tab.QIBLA -> QiblaScreen(s)
                     Tab.CALENDAR -> CalendarScreen(s, open)
                     Tab.SETTINGS -> SettingsHub(s, open)

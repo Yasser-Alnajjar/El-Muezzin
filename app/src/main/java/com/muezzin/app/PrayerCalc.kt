@@ -29,6 +29,8 @@ object PrayerCalc {
     const val IMSAK_MINUTES = 10
 
     class Day(val date: LocalDate, val sunrise: Long, val times: Map<Prayer, Long>) {
+        /** وقت الصلاة، والشروق وقته منفصل عن الفرائض. */
+        fun timeOf(p: Prayer) = times.getValue(p)
         val imsak get() = times.getValue(Prayer.FAJR) - IMSAK_MINUTES * 60_000L
     }
 
@@ -44,9 +46,10 @@ object PrayerCalc {
         fun t(p: Prayer, d: Date) = d.time + s.prayers.getValue(p).offset * 60_000L
         return Day(
             date,
-            pt.sunrise.time,
+            t(Prayer.SHURUQ, pt.sunrise),
             mapOf(
                 Prayer.FAJR to t(Prayer.FAJR, pt.fajr),
+                Prayer.SHURUQ to t(Prayer.SHURUQ, pt.sunrise),
                 Prayer.DHUHR to t(Prayer.DHUHR, pt.dhuhr),
                 Prayer.ASR to t(Prayer.ASR, pt.asr),
                 Prayer.MAGHRIB to t(Prayer.MAGHRIB, pt.maghrib),
@@ -60,7 +63,7 @@ object PrayerCalc {
 
     /** مواعيد صلاة معيّنة من أمس إلى بعد غد، مرتبة. */
     fun occurrences(s: AppSettings, p: Prayer, from: LocalDate = today()): List<Long> =
-        (-1L..2L).map { day(s, from.plusDays(it)).times.getValue(p) }.sorted()
+        (-1L..2L).map { day(s, from.plusDays(it)).timeOf(p) }.sorted()
 
     data class Next(val prayer: Prayer, val time: Long, val prev: Long) {
         /** نسبة ما مضى من الوقت بين الصلاة السابقة والقادمة. */

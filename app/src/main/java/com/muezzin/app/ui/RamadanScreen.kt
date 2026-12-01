@@ -90,7 +90,7 @@ fun RamadanScreen(s: AppSettings, store: Store, back: () -> Unit) {
                         val n = i + 1
                         val editable = inRamadan && n <= dayNo
                         Box(
-                            Modifier.weight(1f).height(28.dp).clip(CircleShape)
+                            Modifier.weight(1f).heightIn(min = 28.dp).clip(CircleShape)
                                 .background(if (v == '1') P.accent else if (v == '2') Color.Transparent else P.card2)
                                 .then(
                                     if (v == '2') Modifier.border(1.5.dp, P.danger, CircleShape)

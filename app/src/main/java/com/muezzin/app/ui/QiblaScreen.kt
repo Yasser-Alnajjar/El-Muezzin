@@ -111,11 +111,15 @@ fun QiblaScreen(s: AppSettings) {
                     }
                     drawPath(a, if (aligned) p.ok else p.accent)
                 }
-                drawCircle(p.bg, 70f, c)
-                drawCircle(p.track, 70f, c, style = Stroke(3f))
-                // الكعبة
-                drawRect(Color(0xFF1A1A1A), Offset(c.x - 28f, c.y - 26f), androidx.compose.ui.geometry.Size(56f, 52f))
-                drawRect(Color(0xFFD9B35B), Offset(c.x - 28f, c.y - 14f), androidx.compose.ui.geometry.Size(56f, 9f))
+                drawCircle(p.card2, 72f, c)
+                drawCircle(p.accent, 72f, c, style = Stroke(4f))
+                // الكعبة: جسم أسود بإطار فاتح، وحزام ذهبي وباب
+                val kw = 64f; val kh = 60f
+                val tl = Offset(c.x - kw / 2, c.y - kh / 2)
+                drawRect(Color(0xFF111111), tl, androidx.compose.ui.geometry.Size(kw, kh))
+                drawRect(Color(0xFFD9B35B), Offset(tl.x, tl.y + 14f), androidx.compose.ui.geometry.Size(kw, 9f))
+                drawRect(Color(0xFFD9B35B), Offset(c.x + 4f, tl.y + 30f), androidx.compose.ui.geometry.Size(14f, 30f))
+                drawRect(Color(0xFFF2E6C8), tl, androidx.compose.ui.geometry.Size(kw, kh), style = Stroke(3f))
             }
         }
 

@@ -84,7 +84,7 @@ fun Segmented(
         options.forEachIndexed { i, label ->
             val on = i == selected
             Row(
-                Modifier.weight(1f).height(height).clip(RoundedCornerShape(10.dp))
+                Modifier.weight(1f).heightIn(min = height).clip(RoundedCornerShape(10.dp))
                     .background(if (on) P.accent else Color.Transparent)
                     .clickable(role = Role.RadioButton) { onSelect(i) },
                 horizontalArrangement = Arrangement.Center,
@@ -110,7 +110,7 @@ fun Toggle(checked: Boolean, onChange: (Boolean) -> Unit) = Switch(
 @Composable
 fun ToggleRow(title: String, sub: String?, checked: Boolean, onChange: (Boolean) -> Unit) {
     Row(
-        Modifier.fillMaxWidth().heightIn(min = 56.dp).clickable { onChange(!checked) },
+        Modifier.fillMaxWidth().heightIn(min = 56.dp).clickable { onChange(!checked) }.padding(vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Column(Modifier.weight(1f)) {
@@ -123,7 +123,7 @@ fun ToggleRow(title: String, sub: String?, checked: Boolean, onChange: (Boolean)
 
 @Composable
 fun Stepper(label: String, value: String, valueColor: Color = P.text, onMinus: () -> Unit, onPlus: () -> Unit) {
-    Row(Modifier.fillMaxWidth().heightIn(min = 44.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().heightIn(min = 44.dp).padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(label, Modifier.weight(1f), fontSize = 15.sp)
         StepButton("+", "زيادة", onPlus)
         Text(value, Modifier.width(60.dp), textAlign = TextAlign.Center, fontSize = 14.sp, color = valueColor)
@@ -144,7 +144,7 @@ private fun StepButton(text: String, desc: String, onClick: () -> Unit) {
 fun PrimaryButton(text: String, icon: ImageVector? = null, modifier: Modifier = Modifier, onClick: () -> Unit) {
     Button(
         onClick = onClick,
-        modifier = modifier.fillMaxWidth().height(52.dp),
+        modifier = modifier.fillMaxWidth().heightIn(min = 52.dp),
         shape = RoundedCornerShape(26.dp),
         colors = ButtonDefaults.buttonColors(containerColor = P.accent, contentColor = P.on)
     ) {
@@ -157,7 +157,7 @@ fun PrimaryButton(text: String, icon: ImageVector? = null, modifier: Modifier = 
 fun OutlineButton(text: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
     OutlinedButton(
         onClick = onClick,
-        modifier = modifier.fillMaxWidth().height(48.dp),
+        modifier = modifier.fillMaxWidth().heightIn(min = 48.dp),
         shape = RoundedCornerShape(24.dp),
         border = androidx.compose.foundation.BorderStroke(1.5.dp, P.track)
     ) { Text(text, fontSize = 15.sp, color = P.accentText) }
@@ -169,7 +169,7 @@ fun NavRow(icon: ImageVector, title: String, sub: String, divider: Boolean, onCl
     Column {
         if (divider) HorizontalDivider(color = P.line)
         Row(
-            Modifier.fillMaxWidth().height(64.dp).clickable(onClick = onClick).padding(horizontal = 14.dp),
+            Modifier.fillMaxWidth().heightIn(min = 64.dp).clickable(onClick = onClick).padding(horizontal = 14.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
@@ -179,7 +179,7 @@ fun NavRow(icon: ImageVector, title: String, sub: String, divider: Boolean, onCl
             ) { Icon(icon, null, Modifier.size(20.dp), tint = P.accentText) }
             Column(Modifier.weight(1f)) {
                 Text(title, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-                Text(sub, fontSize = 12.sp, color = P.muted, maxLines = 1)
+                Text(sub, fontSize = 12.sp, color = P.muted, maxLines = 2)
             }
             Icon(Icons.Filled.ChevronLeft, null, Modifier.size(20.dp), tint = P.muted)
         }
@@ -219,7 +219,7 @@ fun Ring(progress: Float, size: Dp, stroke: Dp, content: @Composable BoxScope.()
 @Composable
 fun Chip(text: String, selected: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
     Box(
-        modifier.height(36.dp).clip(RoundedCornerShape(10.dp))
+        modifier.heightIn(min = 36.dp).clip(RoundedCornerShape(10.dp))
             .background(if (selected) P.accent else P.card2)
             .clickable(role = Role.RadioButton, onClick = onClick)
             .padding(horizontal = 10.dp),
@@ -241,10 +241,11 @@ fun NightSky(modifier: Modifier = Modifier) {
         if (!p.dark) { drawRect(p.bg); return@Canvas }
         drawRect(
             Brush.radialGradient(
-                listOf(Color(0xFF1B2468), p.bg),
+                listOf(p.glow, p.bg),
                 center = Offset(size.width / 2, 0f), radius = size.width * 1.15f
             )
         )
+        if (!p.stars) return@Canvas
         val k = size.width / 390f
         for (i in 0 until 26) {
             val x = ((i * 97) % 390) * k

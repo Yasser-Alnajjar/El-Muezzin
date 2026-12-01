@@ -27,6 +27,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
@@ -68,18 +69,29 @@ fun SettingsHub(s: AppSettings, open: (Page) -> Unit) {
         Panel(padding = PaddingValues(0.dp), gap = 0.dp) {
             NavRow(Icons.Filled.DarkMode, "وضع رمضان", "الإمساك والإفطار ومتابعة الصيام", false) { open(Page.RAMADAN) }
             NavRow(Icons.Filled.Contrast, "المظهر والإشعار الثابت",
-                "${s.theme.ar}، " + if (s.bar) "شريط المواقيت مفعّل" else "شريط المواقيت متوقف", true) { open(Page.APPEARANCE) }
+                (if (s.autoTheme) "تلقائي حسب الوقت، " else "${s.theme.ar}، ") + if (s.bar) "شريط المواقيت مفعّل" else "شريط المواقيت متوقف", true) { open(Page.APPEARANCE) }
         }
         Spacer(Modifier.height(16.dp))
-        PrimaryButton("تجربة الأذان الآن", Icons.Filled.PlayArrow) { AdhanService.test(ctx) }
-        Spacer(Modifier.height(10.dp))
-        OutlineButton("استثناء التطبيق من توفير البطارية") {
-            val pm = ctx.getSystemService(PowerManager::class.java)
-            if (pm.isIgnoringBatteryOptimizations(ctx.packageName)) msg = "التطبيق مستثنى من توفير البطارية بالفعل"
-            else ctx.startActivity(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:${ctx.packageName}")))
+        SectionLabel("تأكد من التشغيل", P.muted)
+        Spacer(Modifier.height(8.dp))
+        val exempt = remember(msg) { ctx.getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(ctx.packageName) }
+        Panel(padding = PaddingValues(0.dp), gap = 0.dp) {
+            NavRow(Icons.Filled.PlayArrow, "تجربة الأذان الآن", "شغّل الأذان دلوقتي وتأكد من الصوت", false) { AdhanService.test(ctx) }
+            NavRow(Icons.Filled.BatteryChargingFull, "استثناء من توفير البطارية",
+                if (exempt) "مستثنى، تمام" else "علشان الأذان ما يتأخرش", true) {
+                if (exempt) msg = "التطبيق مستثنى من توفير البطارية بالفعل"
+                else ctx.startActivity(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:${ctx.packageName}")))
+            }
         }
         Text("على أجهزة شاومي وأوبو: فعّل أيضاً \"التشغيل التلقائي\" من إعدادات التطبيق.",
-            fontSize = 12.sp, color = P.muted, modifier = Modifier.padding(top = 8.dp))
+            fontSize = 12.sp, color = P.muted, modifier = Modifier.padding(top = 8.dp, start = 4.dp))
+        Spacer(Modifier.height(16.dp))
+        SectionLabel("عن المؤذن", P.muted)
+        Spacer(Modifier.height(8.dp))
+        Panel(padding = PaddingValues(0.dp), gap = 0.dp) {
+            NavRow(Icons.Filled.Favorite, "ادعم المطوّر", "اختياري، والتطبيق هيفضل بلا إعلانات", false) { open(Page.SUPPORT) }
+            NavRow(Icons.Filled.Info, "حول", "المؤذن لله، ومعلومات عن المطوّر", true) { open(Page.ABOUT) }
+        }
     }
 }
 
@@ -123,7 +135,7 @@ fun LocationPage(s: AppSettings, store: Store, back: () -> Unit) {
         Panel {
             SectionLabel("طريقة الحساب")
             Row(
-                Modifier.fillMaxWidth().height(46.dp).clip(RoundedCornerShape(14.dp)).background(P.card2)
+                Modifier.fillMaxWidth().heightIn(min = 46.dp).clip(RoundedCornerShape(14.dp)).background(P.card2)
                     .clickable { dialog = "method" }.padding(horizontal = 14.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -187,20 +199,40 @@ fun AdhanPage(s: AppSettings, store: Store, back: () -> Unit, open: (Page) -> Un
                 scope.launch { store.set(Store.K.fadeIn, it) }
             }
         }
+        // زر "صامت ٣٠ دقيقة" في الإشعار يحتاج صلاحية عدم الإزعاج، نتابع حالتها كل ثانية
+        var tick by remember { mutableIntStateOf(0) }
+        LaunchedEffect(Unit) { while (true) { kotlinx.coroutines.delay(1000); tick++ } }
+        val quietOk = remember(tick) { com.muezzin.app.Quiet.granted(ctx) }
+        Panel(radius = 18.dp, padding = PaddingValues(14.dp), gap = 8.dp) {
+            Text("كتم الموبايل في المسجد", fontSize = 16.sp, fontWeight = FontWeight.Bold)
+            Text(
+                "يظهر في إشعار الأذان والتذكير زر \"صامت ${Fmt.ar(com.muezzin.app.Quiet.MINUTES)} دقيقة\"، ويرجع الصوت تلقائياً بعدها.",
+                fontSize = 13.sp, color = P.muted
+            )
+            if (quietOk) Text("الصلاحية ممنوحة", fontSize = 13.sp, color = P.ok)
+            else OutlineButton("السماح بالتحكم في الصوت") {
+                ctx.startActivity(
+                    android.content.Intent(android.provider.Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS)
+                        .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                )
+            }
+        }
         val day = remember(s) { PrayerCalc.day(s, java.time.LocalDate.now()) }
         Prayer.values().forEach { p ->
             val ps = s.prayers.getValue(p)
             Panel(radius = 18.dp, padding = PaddingValues(14.dp), gap = 10.dp) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(p.ar, Modifier.weight(1f), fontSize = 17.sp, fontWeight = FontWeight.Bold)
-                    Text(Fmt.time(day.times.getValue(p)), fontSize = 13.sp, color = P.muted)
+                    Text(p.ar, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                    if (!p.fard) Text("  ·  سنة", fontSize = 13.sp, color = P.accentText)
+                    Spacer(Modifier.weight(1f))
+                    Text(Fmt.time(day.timeOf(p)), fontSize = 13.sp, color = P.muted)
                 }
                 Segmented(AlertMode.values().map { it.ar }, ps.mode.ordinal, Modifier.fillMaxWidth(), height = 38.dp, icons = modeIcons) {
                     scope.launch { store.setMode(p, AlertMode.values()[it]) }
                 }
                 if (ps.mode == AlertMode.ADHAN) {
                     Row(
-                        Modifier.fillMaxWidth().height(44.dp).clip(RoundedCornerShape(12.dp)).background(P.card2)
+                        Modifier.fillMaxWidth().heightIn(min = 44.dp).clip(RoundedCornerShape(12.dp)).background(P.card2)
                             .clickable { soundFor = p }.padding(horizontal = 12.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
@@ -260,7 +292,7 @@ fun AudioPage(s: AppSettings, store: Store, back: () -> Unit) {
         SectionLabel("أذانات أضفتها", P.muted)
         if (custom.isEmpty()) {
             Box(
-                Modifier.fillMaxWidth().height(64.dp).border(1.5.dp, P.track, RoundedCornerShape(18.dp)),
+                Modifier.fillMaxWidth().heightIn(min = 64.dp).border(1.5.dp, P.track, RoundedCornerShape(18.dp)),
                 contentAlignment = Alignment.Center
             ) { Text("لم تُضف أذانات بعد", fontSize = 13.sp, color = P.muted) }
         }
@@ -346,7 +378,7 @@ fun RemindersPage(s: AppSettings, store: Store, back: () -> Unit, open: (Page) -
             SectionLabel("تذكير قبل الأذان")
             Prayer.values().forEach { p ->
                 val v = s.prayers.getValue(p).reminder
-                Row(Modifier.fillMaxWidth().height(48.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(p.ar, Modifier.width(64.dp), fontSize = 15.sp)
                     Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         presets.forEach { m ->
@@ -384,29 +416,87 @@ fun RemindersPage(s: AppSettings, store: Store, back: () -> Unit, open: (Page) -
 
 // ---------------- المظهر والإشعار الثابت ----------------
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AppearancePage(s: AppSettings, store: Store, back: () -> Unit) {
     val scope = rememberCoroutineScope()
+    var pick by remember { mutableStateOf(-1) } // 0 = بداية الداكن، 1 = نهايته
     val now = rememberNow()
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         PageHeader("المظهر والإشعار الثابت", onBack = back)
         Panel {
+            ToggleRow("تغيير المظهر تلقائياً", "داكن بالليل وفاتح بالنهار حسب الوقت", s.autoTheme) {
+                scope.launch { store.set(Store.K.autoTheme, it) }
+            }
+            if (s.autoTheme) {
+                HorizontalDivider(color = P.line)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    TimeField("داكن من", s.darkFrom, Modifier.weight(1f)) { pick = 0 }
+                    TimeField("إلى", s.darkTo, Modifier.weight(1f)) { pick = 1 }
+                }
+                Text("خارج الفترة دي المظهر فاتح.", fontSize = 12.sp, color = P.muted)
+            }
+        }
+        Panel {
+            SectionLabel("نمط الألوان")
+            Row(Modifier.height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                ColorTheme.values().forEach { ct ->
+                    val on = s.colorTheme == ct
+                    val pal = paletteFor(ct, P.dark)
+                    Column(
+                        Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(16.dp)).background(P.card2)
+                            .outlineIf(on, P.accent, 16.dp)
+                            .clickable { scope.launch { store.set(Store.K.colorTheme, ct.name) } }.padding(10.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Row(Modifier.fillMaxWidth().height(44.dp).clip(RoundedCornerShape(10.dp))) {
+                            listOf(pal.bg, pal.card, pal.accent, pal.text).forEach { c ->
+                                Box(Modifier.weight(1f).fillMaxHeight().background(c))
+                            }
+                        }
+                        Column {
+                            Text(ct.ar, fontSize = 14.sp, fontWeight = if (on) FontWeight.Bold else FontWeight.Normal)
+                            Text(ct.sub, fontSize = 11.sp, color = P.muted)
+                        }
+                    }
+                }
+            }
+        }
+        Panel(modifier = Modifier.alpha(if (s.autoTheme) 0.4f else 1f)) {
             SectionLabel("المظهر")
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (s.autoTheme) Text("متوقف لأن التغيير التلقائي شغّال.", fontSize = 12.sp, color = P.muted)
+            Row(Modifier.height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 ThemeMode.values().forEach { t ->
                     val on = s.theme == t
                     Column(
-                        Modifier.weight(1f).clip(RoundedCornerShape(16.dp)).background(P.card2)
-                            .outlineIf(on, P.accent, 16.dp)
-                            .clickable { scope.launch { store.setTheme(t) } }.padding(8.dp),
+                        Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(16.dp)).background(P.card2)
+                            .outlineIf(on && !s.autoTheme, P.accent, 16.dp)
+                            .clickable(enabled = !s.autoTheme) { scope.launch { store.setTheme(t) } }.padding(8.dp),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
-                        ThemeThumb(t)
+                        ThemeThumb(t, s.colorTheme)
                         Spacer(Modifier.height(8.dp))
                         Text(t.ar, fontSize = 14.sp, fontWeight = if (on) FontWeight.Bold else FontWeight.Normal)
                     }
                 }
             }
+        }
+        Panel {
+            SectionLabel("حجم الخط")
+            Row(Modifier.height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf("صغير" to 0.85f, "عادي" to 1f, "كبير" to 1.15f, "كبير جداً" to 1.3f).forEach { (label, v) ->
+                    val on = kotlin.math.abs(s.fontScale - v) < 0.01f
+                    Box(
+                        Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(14.dp)).background(P.card2)
+                            .outlineIf(on, P.accent, 14.dp)
+                            .clickable { scope.launch { store.set(Store.K.fontScale, v) } }.padding(vertical = 12.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(label, fontSize = 13.sp, fontWeight = if (on) FontWeight.Bold else FontWeight.Normal)
+                    }
+                }
+            }
+            Text("يغيّر حجم الخط داخل التطبيق فقط. الويدجت والإشعار يتبعوا خط النظام.", fontSize = 12.sp, color = P.muted)
         }
         Panel(gap = 8.dp) {
             ToggleRow("شريط المواقيت الثابت", "يظهر دائماً في الإشعارات", s.bar) {
@@ -421,11 +511,39 @@ fun AppearancePage(s: AppSettings, store: Store, back: () -> Unit) {
         Text("الويدجت: اضغط مطولاً على الشاشة الرئيسية ← الأدوات (Widgets) ← المؤذن.",
             fontSize = 12.sp, color = P.muted)
     }
+
+    if (pick >= 0) {
+        val init = if (pick == 0) s.darkFrom else s.darkTo
+        val state = rememberTimePickerState(init / 60, init % 60, false)
+        AlertDialog(
+            onDismissRequest = { pick = -1 },
+            title = { Text(if (pick == 0) "بداية المظهر الداكن" else "نهاية المظهر الداكن") },
+            text = { TimePicker(state) },
+            confirmButton = {
+                TextButton(onClick = {
+                    val v = state.hour * 60 + state.minute
+                    scope.launch { store.set(if (pick == 0) Store.K.darkFrom else Store.K.darkTo, v) }
+                    pick = -1
+                }) { Text("حفظ") }
+            },
+            dismissButton = { TextButton(onClick = { pick = -1 }) { Text("إلغاء") } }
+        )
+    }
 }
 
 @Composable
-private fun ThemeThumb(t: ThemeMode) {
-    val l = LightPalette; val d = DarkPalette
+private fun TimeField(label: String, minute: Int, modifier: Modifier, onClick: () -> Unit) {
+    Column(
+        modifier.clip(RoundedCornerShape(14.dp)).background(P.card2).clickable(onClick = onClick).padding(12.dp)
+    ) {
+        Text(label, fontSize = 12.sp, color = P.muted)
+        Text(Fmt.minuteOfDay(minute), fontSize = 20.sp, fontWeight = FontWeight.Bold, color = P.accentText)
+    }
+}
+
+@Composable
+private fun ThemeThumb(t: ThemeMode, ct: ColorTheme) {
+    val l = paletteFor(ct, false); val d = paletteFor(ct, true)
     val (left, right) = when (t) { ThemeMode.LIGHT -> l to l; ThemeMode.DARK -> d to d; ThemeMode.SYSTEM -> l to d }
     Row(Modifier.size(72.dp, 96.dp).clip(RoundedCornerShape(12.dp))) {
         listOf(left, right).forEach { pal ->
