@@ -91,7 +91,8 @@ private fun buildItems(ctx: Context, s: AppSettings, open: (Page) -> Unit): List
     items += CheckItem("battery", "استثناء من توفير البطارية",
         if (h.batteryExempt) "مستثنى، النظام مش هيوقف التطبيق في الخلفية" else "من غيره النظام ممكن يؤخّر الأذان أو يمنعه",
         if (h.batteryExempt) CheckState.OK else CheckState.WARN, true, if (h.batteryExempt) null else "استثناء") {
-        launch(ctx, Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
+        // App details: the user sets the battery usage there themselves (the generic list page is not the right place)
+        launch(ctx, Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${ctx.packageName}")))
     }
 
     // Background work: the app detects it by itself from the system state and from the alarms that actually fired
@@ -112,7 +113,7 @@ private fun buildItems(ctx: Context, s: AppSettings, open: (Page) -> Unit): List
 
     // ---- Sound ----
     items += CheckItem("ringer", "الموبايل على الوضع العادي",
-        if (h.ringerNormal) "الوضع عادي، تنبيه التذكير هيطلع بصوت" else "على الصامت أو عدم الإزعاج: تنبيه التذكير هيظهر من غير صوت (الأذان نفسه بيشتغل بصوت الميديا)",
+        if (h.quietActive) "الموبايل صامت مؤقتاً من زر \"صامت\" في التطبيق، وهيرجع تلقائياً" else if (h.ringerNormal) "الوضع عادي، تنبيه التذكير هيطلع بصوت" else "على الصامت أو عدم الإزعاج: تنبيه التذكير هيظهر من غير صوت (الأذان نفسه بيشتغل بصوت الميديا)",
         if (h.ringerNormal) CheckState.OK else CheckState.WARN, true, if (h.ringerNormal) null else "إعدادات الصوت") { launch(ctx, Intent(Settings.ACTION_SOUND_SETTINGS)) }
 
     items += CheckItem("volume", "صوت الميديا مرفوع",

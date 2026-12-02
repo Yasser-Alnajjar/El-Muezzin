@@ -20,6 +20,9 @@ object Quiet {
 
     fun granted(ctx: Context) = ctx.getSystemService(NotificationManager::class.java).isNotificationPolicyAccessGranted
 
+    /** True while the app itself is keeping the phone silent (the "Silent for 30 minutes" button). */
+    fun active(ctx: Context) = prefs(ctx).getLong("until", 0) > System.currentTimeMillis()
+
     private fun endIntent(ctx: Context) = PendingIntent.getBroadcast(
         ctx, RC_END, Intent(ctx, AlarmReceiver::class.java).setAction(AlarmReceiver.ACTION_QUIET_END),
         PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
