@@ -166,7 +166,8 @@ fun MuezzinTheme(dark: Boolean, colorTheme: com.muezzin.app.ColorTheme, fontScal
             LocalContentColor provides p.text,
             androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(
                 androidx.compose.ui.platform.LocalDensity.current.density,
-                androidx.compose.ui.platform.LocalDensity.current.fontScale * fontScale
+                // مستقل عن خط النظام: حجم الخط داخل التطبيق من إعداد التطبيق فقط
+                fontScale
             )
         ) { content() }
     }
