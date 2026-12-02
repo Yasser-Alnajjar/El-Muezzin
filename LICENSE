@@ -1,0 +1,46 @@
+El-Muezzin (المؤذن) — Source-Available, All Rights Reserved
+
+Copyright (c) 2026 Yasser Alnajjar. All rights reserved.
+
+This repository is public so that people can read the code and download the
+official app. It is NOT open-source software. No license is granted except
+the limited permissions below.
+
+PERMITTED
+  1. View and read the source code, for personal and educational purposes.
+  2. Download and install the official release builds (APK/AAB) published in
+     this repository's Releases, and use them for personal, non-commercial use.
+  3. Report issues and suggest improvements to the author.
+
+NOT PERMITTED without prior written permission from the copyright holder
+  1. Copying, modifying, adapting, translating, or creating derivative works
+     of the source code, design, text, icons, or any other part of this project.
+  2. Redistributing, republishing, or reselling the source code or any build of
+     the app, in whole or in part, including on app stores (Google Play,
+     F-Droid, etc.) or under another name, icon, or branding.
+  3. Using the code, design, or assets to build a competing or similar app.
+  4. Removing or altering this notice or the author's credit.
+  5. Using the name "El-Muezzin" / "المؤذن", the app icon, or the author's name
+     in a way that suggests affiliation or endorsement.
+
+THIRD-PARTY COMPONENTS
+  This project uses third-party libraries (for example, the Adhan library, MIT
+  License). They remain under their own licenses, which are not changed by
+  this one. Audio recordings in the app may belong to their respective owners.
+
+TERMINATION
+  Any breach of these terms ends the permissions above automatically.
+
+NO WARRANTY
+  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+  IMPLIED. THE AUTHOR IS NOT LIABLE FOR ANY CLAIM OR DAMAGES ARISING FROM ITS
+  USE.
+
+For permission requests: https://github.com/Yasser-Alnajjar
+
+------------------------------------------------------------------------------
+ملخّص بالعربي (النص الإنجليزي أعلاه هو المرجع):
+الكود ظاهر للقراءة والتعلّم فقط، والتطبيق الرسمي متاح للاستخدام الشخصي غير
+التجاري. ممنوع نسخ الكود أو تعديله أو إعادة نشره أو رفعه على أي متجر أو
+استخدامه لعمل تطبيق مشابه، أو استخدام الاسم والأيقونة، إلا بإذن كتابي من
+المطوّر. جميع الحقوق محفوظة.
