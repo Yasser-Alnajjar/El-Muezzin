@@ -30,7 +30,10 @@ object Notifier {
     private const val REMINDER_PREFIX = "prayer_reminder"
     val CH_PRAYER_REMINDER = "${REMINDER_PREFIX}_" +
         "${REMINDER_SOUND}|${NotificationManager.IMPORTANCE_HIGH}".hashCode().toUInt().toString(16)
-    const val CH_BAR = "bar"
+    // "bar_lock": a channel's importance can't change after creation, and a LOW (silent) channel is shown as a tiny icon on the
+    // lock screen. DEFAULT importance with no sound or vibration is still quiet, but gets the full card there. The old "bar" is deleted.
+    const val CH_BAR = "bar_lock"
+    private const val CH_BAR_OLD = "bar"
     const val CH_QUIET = "quiet"
     const val CH_UPDATE = "update"
 
@@ -53,6 +56,7 @@ object Notifier {
 
     fun ensureChannels(ctx: Context) {
         val nm = ctx.getSystemService(NotificationManager::class.java)
+        nm.deleteNotificationChannel(CH_BAR_OLD)
         nm.notificationChannels
             .filter { it.id.startsWith(REMINDER_PREFIX) && it.id != CH_PRAYER_REMINDER }
             .forEach { nm.deleteNotificationChannel(it.id) }
@@ -81,8 +85,9 @@ object Notifier {
                     setSound(null, null); enableVibration(false); setShowBadge(false)
                 },
                 NotificationChannel(CH_UPDATE, "تحديثات التطبيق", NotificationManager.IMPORTANCE_DEFAULT),
-                NotificationChannel(CH_BAR, "شريط المواقيت الثابت", NotificationManager.IMPORTANCE_LOW).apply {
+                NotificationChannel(CH_BAR, "شريط المواقيت الثابت", NotificationManager.IMPORTANCE_DEFAULT).apply {
                     setSound(null, null); enableVibration(false); setShowBadge(false)
+                    lockscreenVisibility = Notification.VISIBILITY_PUBLIC
                 }
             )
         )
@@ -313,11 +318,11 @@ object Notifier {
             .setContentTitle(title)
             .setContentText(sub)
             .setOngoing(true)
-            .setSilent(true)
             .setOnlyAlertOnce(true)
             .setShowWhen(false)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC) // full content on the lock screen
             .setCategory(NotificationCompat.CATEGORY_STATUS)
-            .setPriority(NotificationCompat.PRIORITY_LOW)
+            .setPriority(NotificationCompat.PRIORITY_DEFAULT)
             // From Android 14 the user can swipe away the pinned notification, so we repost it immediately.
             // To hide it permanently: app settings -> Appearance and pinned notification.
             .setDeleteIntent(
