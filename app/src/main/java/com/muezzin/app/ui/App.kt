@@ -29,6 +29,7 @@ import androidx.compose.ui.unit.sp
 import com.muezzin.app.AppSettings
 import com.muezzin.app.Health
 import com.muezzin.app.Scheduler
+import com.muezzin.app.Updater
 import com.muezzin.app.Store
 
 enum class Tab(val label: String) { TIMES("المواقيت"), AZKAR("الأذكار"), QIBLA("القبلة"), CALENDAR("التقويم"), SETTINGS("الإعدادات") }
@@ -50,6 +51,13 @@ fun App(store: Store, s: AppSettings) {
     }
     LaunchedEffect(Unit) {
         if (Build.VERSION.SDK_INT >= 33) notifPerm.launch(Manifest.permission.POST_NOTIFICATIONS)
+    }
+    // Update badge, periodic background check, and opening the Updates page from the notification
+    val pendingUpdate by Updater.pending.collectAsState()
+    val openUpdates by Updater.openRequest.collectAsState()
+    LaunchedEffect(Unit) { Updater.start(ctx) }
+    LaunchedEffect(openUpdates) {
+        if (openUpdates) { tab = Tab.SETTINGS; pageStack = intArrayOf(Page.UPDATES.ordinal); Updater.openRequest.value = false }
     }
     // Any settings change reschedules and refreshes the pinned bar and widgets
     LaunchedEffect(s) { Scheduler.scheduleAll(ctx, s) }
@@ -98,7 +106,11 @@ fun App(store: Store, s: AppSettings) {
                         onClick = {
                             tab = t; pageStack = intArrayOf(); azkarCat = null
                         },
-                        icon = { Icon(icon, null) },
+                        icon = {
+                            if (t == Tab.SETTINGS && pendingUpdate != null)
+                                BadgedBox(badge = { Badge(containerColor = P.accent) }) { Icon(icon, null) }
+                            else Icon(icon, null)
+                        },
                         label = { Text(t.label, fontSize = 13.sp, fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal) },
                         colors = NavigationBarItemDefaults.colors(
                             selectedIconColor = P.accentText, selectedTextColor = P.accentText,

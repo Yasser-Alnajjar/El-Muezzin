@@ -1,6 +1,11 @@
 package com.muezzin.app
 
 import android.app.PendingIntent
+import android.app.job.JobInfo
+import android.app.job.JobParameters
+import android.app.job.JobScheduler
+import android.app.job.JobService
+import android.content.ComponentName
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -36,34 +41,105 @@ object Updater {
     private val _state = MutableStateFlow<State>(State.Idle)
     val state: StateFlow<State> = _state
 
+    /** The newer version we know about (persisted); drives the badges without opening the Updates page. */
+    private val _pending = MutableStateFlow<State.Available?>(null)
+    val pending: StateFlow<State.Available?> = _pending
+
+    /** Set when a notification is tapped, so the app opens the Updates page. */
+    val openRequest = MutableStateFlow(false)
+
     // A separate scope so a download isn't cancelled when the screen is left
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    private const val JOB_ID = 7001
+    private const val RECHECK_MS = 3 * 60 * 60_000L
+
+    private fun prefs(ctx: Context) = ctx.applicationContext.getSharedPreferences("updater", Context.MODE_PRIVATE)
 
     fun currentCode(ctx: Context): Int =
         runCatching { ctx.packageManager.getPackageInfo(ctx.packageName, 0).longVersionCode.toInt() }.getOrDefault(0)
 
-    fun check(ctx: Context) {
+    /** Called when the app opens: restores the known update (for the badge), refreshes it if stale, and schedules background checks. */
+    fun start(ctx: Context) {
+        val p = prefs(ctx)
+        val code = p.getInt("code", 0)
+        if (code > currentCode(ctx)) {
+            val a = State.Available(p.getString("version", "") ?: "", code, p.getString("url", "") ?: "", p.getLong("size", 0))
+            _pending.value = a
+            if (_state.value is State.Idle) _state.value = a
+        } else {
+            p.edit().remove("code").apply()
+            _pending.value = null
+        }
+        if (System.currentTimeMillis() - p.getLong("last_check", 0) > RECHECK_MS) check(ctx, silent = true)
+        runCatching { scheduleBackground(ctx) }
+    }
+
+    private fun scheduleBackground(ctx: Context) {
+        val js = ctx.getSystemService(JobScheduler::class.java)
+        if (js.getPendingJob(JOB_ID) != null) return
+        js.schedule(
+            JobInfo.Builder(JOB_ID, ComponentName(ctx, UpdateJobService::class.java))
+                .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
+                .setPeriodic(12 * 60 * 60_000L)
+                .setPersisted(true)
+                .build()
+        )
+    }
+
+    /** Fetches the latest release; returns it if it's newer than this build, otherwise null. Throws on network errors. */
+    private fun fetchNewer(ctx: Context): State.Available? {
+        val json = JSONObject(httpGet(LATEST_URL))
+        val tag = json.getString("tag_name")                      // e.g. v1.0.57
+        val code = tag.substringAfterLast('.').toIntOrNull() ?: 0 // the run number = versionCode
+        val assets = json.getJSONArray("assets")
+        var apk: JSONObject? = null
+        for (i in 0 until assets.length()) {
+            val a = assets.getJSONObject(i)
+            if (a.getString("name").endsWith(".apk")) { apk = a; break }
+        }
+        return if (code > currentCode(ctx) && apk != null)
+            State.Available(tag.removePrefix("v"), code, apk.getString("browser_download_url"), apk.optLong("size"))
+        else null
+    }
+
+    private fun remember(ctx: Context, a: State.Available?) {
+        val e = prefs(ctx).edit().putLong("last_check", System.currentTimeMillis())
+        if (a != null) e.putInt("code", a.code).putString("version", a.version).putString("url", a.apkUrl).putLong("size", a.size)
+        else e.remove("code")
+        e.apply()
+        _pending.value = a
+    }
+
+    /** [silent]: a background refresh from app launch, which doesn't flip the Updates page into "checking". */
+    fun check(ctx: Context, silent: Boolean = false) {
         val s = _state.value
         if (s is State.Checking || s is State.Downloading || s is State.Installing) return
-        _state.value = State.Checking
+        if (!silent) _state.value = State.Checking
         val app = ctx.applicationContext
         scope.launch {
-            _state.value = try {
-                val json = JSONObject(httpGet(LATEST_URL))
-                val tag = json.getString("tag_name")                      // e.g. v1.0.57
-                val code = tag.substringAfterLast('.').toIntOrNull() ?: 0 // the run number = versionCode
-                val assets = json.getJSONArray("assets")
-                var apk: JSONObject? = null
-                for (i in 0 until assets.length()) {
-                    val a = assets.getJSONObject(i)
-                    if (a.getString("name").endsWith(".apk")) { apk = a; break }
-                }
-                if (code > currentCode(app) && apk != null)
-                    State.Available(tag.removePrefix("v"), code, apk.getString("browser_download_url"), apk.optLong("size"))
-                else State.UpToDate
+            try {
+                val a = fetchNewer(app)
+                remember(app, a)
+                // The user can already see this one in the app, so no notification for it
+                if (a != null) prefs(app).edit().putInt("notified", a.code).apply()
+                _state.value = a ?: State.UpToDate
             } catch (e: Exception) {
-                State.Error("تعذّر التحقق من التحديث. تأكد من الاتصال بالإنترنت.")
+                if (!silent) _state.value = State.Error("تعذّر التحقق من التحديث. تأكد من الاتصال بالإنترنت.")
             }
+        }
+    }
+
+    /** Background job: checks and, once per new version, notifies the user. */
+    internal fun backgroundCheck(ctx: Context) {
+        try {
+            val a = fetchNewer(ctx)
+            remember(ctx, a)
+            if (a != null && a.code > prefs(ctx).getInt("notified", 0)) {
+                prefs(ctx).edit().putInt("notified", a.code).apply()
+                Notifier.update(ctx, a.version)
+            }
+        } catch (_: Exception) {
         }
     }
 
@@ -149,4 +225,16 @@ class InstallResultReceiver : BroadcastReceiver() {
             else -> Updater.fail("تعذّر تثبيت التحديث.")
         }
     }
+}
+
+/** Periodic background check for a new version. */
+class UpdateJobService : JobService() {
+    override fun onStartJob(params: JobParameters): Boolean {
+        Thread {
+            Updater.backgroundCheck(applicationContext)
+            jobFinished(params, false)
+        }.start()
+        return true
+    }
+    override fun onStopJob(params: JobParameters) = true
 }

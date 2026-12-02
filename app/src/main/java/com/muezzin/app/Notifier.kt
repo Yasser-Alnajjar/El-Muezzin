@@ -32,12 +32,14 @@ object Notifier {
         "${REMINDER_SOUND}|${NotificationManager.IMPORTANCE_HIGH}".hashCode().toUInt().toString(16)
     const val CH_BAR = "bar"
     const val CH_QUIET = "quiet"
+    const val CH_UPDATE = "update"
 
     const val ID_ADHAN = 1
     const val ID_BAR = 2
     const val ID_FRIDAY = 300
     const val ID_KAHF = 301
     const val ID_SUHOOR = 302
+    const val ID_UPDATE = 303
 
     private const val ACCENT = 0xFF6D4DF6.toInt()
     private val VIBRATION = longArrayOf(0, 600, 300, 600, 300, 600)
@@ -78,6 +80,7 @@ object Notifier {
                 NotificationChannel(CH_QUIET, "كتم الموبايل", NotificationManager.IMPORTANCE_LOW).apply {
                     setSound(null, null); enableVibration(false); setShowBadge(false)
                 },
+                NotificationChannel(CH_UPDATE, "تحديثات التطبيق", NotificationManager.IMPORTANCE_DEFAULT),
                 NotificationChannel(CH_BAR, "شريط المواقيت الثابت", NotificationManager.IMPORTANCE_LOW).apply {
                     setSound(null, null); enableVibration(false); setShowBadge(false)
                 }
@@ -124,6 +127,24 @@ object Notifier {
                 PendingIntent.FLAG_IMMUTABLE
             )
         )
+
+    /** A new app version is available; tapping opens the Updates page. */
+    fun update(ctx: Context, version: String) = post(
+        ctx, ID_UPDATE,
+        base(ctx, CH_UPDATE)
+            .setContentTitle("إصدار جديد من المؤذن")
+            .setContentText("الإصدار ${Fmt.ar(version)} متاح، اضغط للتحديث")
+            .setAutoCancel(true)
+            .setContentIntent(PendingIntent.getActivity(
+                ctx, 303, Intent(ctx, MainActivity::class.java)
+                    // A distinct action + singleTop/clearTop so a running app gets onNewIntent (the extra is otherwise dropped)
+                    .setAction(MainActivity.ACTION_OPEN_UPDATES)
+                    .putExtra(MainActivity.EXTRA_OPEN_UPDATES, true)
+                    .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP),
+                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+            ))
+            .build()
+    )
 
     /** Active silence notification, with a button to cancel it before the time is up. */
     fun quiet(ctx: Context, until: Long) = post(

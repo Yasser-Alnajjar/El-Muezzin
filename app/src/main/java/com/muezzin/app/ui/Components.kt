@@ -2,6 +2,7 @@ package com.muezzin.app.ui
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -165,7 +166,7 @@ fun OutlineButton(text: String, modifier: Modifier = Modifier, onClick: () -> Un
 
 /** A row in the settings list that opens a sub-page. */
 @Composable
-fun NavRow(icon: ImageVector, title: String, sub: String, divider: Boolean, iconTint: Color = P.accentText, subColor: Color = P.muted, onClick: () -> Unit) {
+fun NavRow(icon: ImageVector, title: String, sub: String, divider: Boolean, iconTint: Color = P.accentText, subColor: Color = P.muted, badge: Boolean = false, onClick: () -> Unit) {
     Column {
         if (divider) HorizontalDivider(color = P.line)
         Row(
@@ -178,7 +179,10 @@ fun NavRow(icon: ImageVector, title: String, sub: String, divider: Boolean, icon
                 contentAlignment = Alignment.Center
             ) { Icon(icon, null, Modifier.size(20.dp), tint = iconTint) }
             Column(Modifier.weight(1f)) {
-                Text(title, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(title, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                    if (badge) Box(Modifier.size(9.dp).clip(CircleShape).background(P.accent))
+                }
                 Text(sub, fontSize = 12.sp, color = subColor, maxLines = 2)
             }
             Icon(Icons.Filled.ChevronLeft, null, Modifier.size(20.dp), tint = P.muted)

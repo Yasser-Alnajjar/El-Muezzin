@@ -87,7 +87,10 @@ fun SettingsHub(s: AppSettings, open: (Page) -> Unit) {
         Spacer(Modifier.height(8.dp))
         Panel(padding = PaddingValues(0.dp), gap = 0.dp) {
             NavRow(Icons.Filled.Favorite, "ادعم المطوّر", "اختياري، والتطبيق هيفضل بلا إعلانات", false) { open(Page.SUPPORT) }
-            NavRow(Icons.Filled.Download, "التحديثات", "الإصدار الحالي والتحقق من إصدار أحدث", true) { open(Page.UPDATES) }
+            val upd by com.muezzin.app.Updater.pending.collectAsState()
+            NavRow(Icons.Filled.Download, "التحديثات",
+                upd?.let { "إصدار جديد متاح ${Fmt.ar(it.version)}" } ?: "الإصدار الحالي والتحقق من إصدار أحدث",
+                true, subColor = if (upd != null) P.accentText else P.muted, badge = upd != null) { open(Page.UPDATES) }
             NavRow(Icons.Filled.Info, "حول", "المؤذن لله، ومعلومات عن المطوّر", true) { open(Page.ABOUT) }
         }
     }

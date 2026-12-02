@@ -20,10 +20,21 @@ import com.muezzin.app.ui.MuezzinTheme
 import com.muezzin.app.ui.isDark
 
 class MainActivity : ComponentActivity() {
+    companion object {
+        const val EXTRA_OPEN_UPDATES = "open_updates"
+        const val ACTION_OPEN_UPDATES = "com.muezzin.app.OPEN_UPDATES"
+    }
+
+    override fun onNewIntent(intent: android.content.Intent) {
+        super.onNewIntent(intent)
+        if (intent.getBooleanExtra(EXTRA_OPEN_UPDATES, false)) Updater.openRequest.value = true
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         Notifier.ensureChannels(this)
+        if (intent.getBooleanExtra(EXTRA_OPEN_UPDATES, false)) Updater.openRequest.value = true
         Quiet.restoreIfExpired(this)
         val store = Store(this)
         setContent {
