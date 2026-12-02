@@ -34,7 +34,7 @@ import com.muezzin.app.Store
 enum class Tab(val label: String) { TIMES("المواقيت"), AZKAR("الأذكار"), QIBLA("القبلة"), CALENDAR("التقويم"), SETTINGS("الإعدادات") }
 
 /** Sub-pages, each section on its own page. */
-enum class Page { LOCATION, ADHAN, AUDIO, REMINDERS, APPEARANCE, RAMADAN, ABOUT, SUPPORT, CHECKUP }
+enum class Page { LOCATION, ADHAN, AUDIO, REMINDERS, APPEARANCE, RAMADAN, ABOUT, SUPPORT, UPDATES, CHECKUP }
 
 @Composable
 fun App(store: Store, s: AppSettings) {
@@ -130,6 +130,7 @@ fun App(store: Store, s: AppSettings) {
                 Page.RAMADAN -> RamadanScreen(s, store, back)
                 Page.ABOUT -> AboutPage(back)
                 Page.SUPPORT -> SupportPage(back)
+                Page.UPDATES -> UpdatesPage(back)
                 Page.CHECKUP -> CheckupPage(s, open, back)
                 null -> when (tab) {
                     Tab.TIMES -> TimesScreen(s, store, open)
