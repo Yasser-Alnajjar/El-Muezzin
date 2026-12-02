@@ -87,6 +87,7 @@ fun SettingsHub(s: AppSettings, open: (Page) -> Unit) {
         Spacer(Modifier.height(8.dp))
         Panel(padding = PaddingValues(0.dp), gap = 0.dp) {
             NavRow(Icons.Filled.Favorite, "ادعم المطوّر", "اختياري، والتطبيق هيفضل بلا إعلانات", false) { open(Page.SUPPORT) }
+            NavRow(Icons.Filled.Download, "التحديثات", "الإصدار الحالي والتحقق من إصدار أحدث", true) { open(Page.UPDATES) }
             NavRow(Icons.Filled.Info, "حول", "المؤذن لله، ومعلومات عن المطوّر", true) { open(Page.ABOUT) }
         }
     }
@@ -481,7 +482,7 @@ fun AppearancePage(s: AppSettings, store: Store, back: () -> Unit) {
         Panel {
             SectionLabel("حجم الخط")
             Row(Modifier.height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf("صغير" to 0.85f, "عادي" to 1f, "كبير" to 1.15f, "كبير جداً" to 1.3f).forEach { (label, v) ->
+                listOf("صغير" to 0.85f, "عادي" to 1f, "كبير" to 1.15f).forEach { (label, v) ->
                     val on = kotlin.math.abs(s.fontScale - v) < 0.01f
                     Box(
                         Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(14.dp)).background(P.card2)

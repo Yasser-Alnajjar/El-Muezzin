@@ -138,7 +138,7 @@ class Store(context: Context) {
             theme = p[K.theme]?.let { runCatching { ThemeMode.valueOf(it) }.getOrNull() } ?: d.theme,
             colorTheme = p[K.colorTheme]?.let { runCatching { ColorTheme.valueOf(it) }.getOrNull() } ?: d.colorTheme,
             autoTheme = p[K.autoTheme] ?: d.autoTheme,
-            fontScale = (p[K.fontScale] ?: d.fontScale).coerceIn(0.8f, 1.6f),
+            fontScale = (p[K.fontScale] ?: d.fontScale).coerceIn(0.8f, 1.15f),
             darkFrom = p[K.darkFrom] ?: d.darkFrom,
             darkTo = p[K.darkTo] ?: d.darkTo,
             bar = p[K.bar] ?: d.bar,
