@@ -46,9 +46,11 @@ data class PrayerSettings(
     val offset: Int = 0,           // Time adjustment in minutes
     val sound: String = Sounds.DEFAULT, // builtin:<file> | custom:<file> | system
     val reminder: Int = DEFAULT_REMINDER, // Minutes before the adhan (0 = no reminder)
-    /** Play only the opening "Allahu akbar, Allahu akbar" of the adhan, as a reminder, instead of the whole adhan. */
+    /** The effective choice: the prayer's own exception if it has one, otherwise the general choice (takbir only = just the opening "Allahu akbar" as a reminder). */
     val takbirOnly: Boolean = false,
-    /** Where the takbir-only reminder stops, in ms from the start of the sound (0 = automatic: the known end of the built-in sounds). */
+    /** This prayer differs from the general choice (an exception the user set for it). */
+    val takbirException: Boolean = false,
+    /** Individual stop time (ms), used only by a takbir-only exception to a full-adhan general choice (0 = automatic: the known end of the sound). */
     val takbirMs: Int = 0
 )
 
@@ -85,7 +87,11 @@ data class AppSettings(
     val kahfOn: Boolean = true,
     val kahfMinute: Int = 10 * 60, // Minute of day (10:00 AM)
     val suhoorOn: Boolean = true,
-    val suhoorMinutes: Int = 30
+    val suhoorMinutes: Int = 30,
+    /** General choice for all prayers: only the opening takbir instead of the full adhan. Each prayer can be an exception. */
+    val takbirAll: Boolean = false,
+    /** Stop time (ms) of the takbir-only reminder for the prayers that follow a takbir-only general choice (0 = automatic: the known end of each sound). */
+    val takbirMs: Int = 0
 )
 
 private val Context.dataStore by preferencesDataStore("settings")
@@ -123,8 +129,11 @@ class Store(context: Context) {
         fun off(p: Prayer) = intPreferencesKey("${p.name}_off")
         fun snd(p: Prayer) = stringPreferencesKey("${p.name}_snd")
         fun rem(p: Prayer) = intPreferencesKey("${p.name}_rem")
+        val takbirAll = booleanPreferencesKey("takbir_all")
+        /** The prayer's own choice when it differs from the general one (absent = follows the general choice). */
         fun takbir(p: Prayer) = booleanPreferencesKey("${p.name}_takbir")
-        fun takbirMs(p: Prayer) = intPreferencesKey("${p.name}_takbir_ms")
+        val takbirMs = intPreferencesKey("takbir_ms")
+        fun takbirMsOf(p: Prayer) = intPreferencesKey("${p.name}_takbir_ms")
         fun fast(hijriYear: Int) = stringPreferencesKey("fast_$hijriYear")
         val azkar = stringPreferencesKey("azkar_counts")
         val quranSize = intPreferencesKey("quran_text_size")
@@ -145,7 +154,7 @@ class Store(context: Context) {
             prayers = Prayer.values().associateWith {
                 val mode = p[K.mode(it)]?.let { m -> runCatching { AlertMode.valueOf(m) }.getOrNull() }
                     ?: if (p[K.on(it)] == false) AlertMode.SILENT else defaultPrayer(it).mode
-                PrayerSettings(mode, p[K.off(it)] ?: 0, Sounds.normalize(p[K.snd(it)]), p[K.rem(it)] ?: defaultPrayer(it).reminder, p[K.takbir(it)] ?: false, p[K.takbirMs(it)] ?: 0)
+                PrayerSettings(mode, p[K.off(it)] ?: 0, Sounds.normalize(p[K.snd(it)]), p[K.rem(it)] ?: defaultPrayer(it).reminder, (p[K.takbir(it)] ?: (p[K.takbirAll] ?: false)), p[K.takbir(it)].let { ov -> ov != null && ov != (p[K.takbirAll] ?: false) }, p[K.takbirMsOf(it)] ?: 0)
             },
             theme = p[K.theme]?.let { runCatching { ThemeMode.valueOf(it) }.getOrNull() } ?: d.theme,
             colorTheme = p[K.colorTheme]?.let { runCatching { ColorTheme.valueOf(it) }.getOrNull() } ?: d.colorTheme,
@@ -162,7 +171,9 @@ class Store(context: Context) {
             kahfOn = p[K.kahfOn] ?: d.kahfOn,
             kahfMinute = p[K.kahfMinute] ?: d.kahfMinute,
             suhoorOn = p[K.suhoorOn] ?: d.suhoorOn,
-            suhoorMinutes = p[K.suhoorMinutes] ?: d.suhoorMinutes
+            suhoorMinutes = p[K.suhoorMinutes] ?: d.suhoorMinutes,
+            takbirAll = p[K.takbirAll] ?: d.takbirAll,
+            takbirMs = p[K.takbirMs] ?: d.takbirMs
         )
     }
 
@@ -179,8 +190,28 @@ class Store(context: Context) {
     suspend fun setMode(p: Prayer, m: AlertMode) = set(K.mode(p), m.name)
     suspend fun setOffset(p: Prayer, v: Int) = set(K.off(p), v.coerceIn(-60, 60))
     suspend fun setSound(p: Prayer, v: String) = set(K.snd(p), v)
-    suspend fun setTakbirOnly(p: Prayer, v: Boolean) = set(K.takbir(p), v)
-    suspend fun setTakbirMs(p: Prayer, v: Int) = set(K.takbirMs(p), if (v <= 0) 0 else v.coerceIn(Sounds.TAKBIR_MIN_MS, Sounds.TAKBIR_MAX_MS))
+    /**
+     * The general choice for all prayers. Prayers that were exceptions stay exceptions (only those that now match
+     * the general choice go back to simply following it).
+     */
+    suspend fun setTakbirAll(v: Boolean) {
+        ds.edit { pr ->
+            pr[K.takbirAll] = v
+            Prayer.values().forEach { if (pr[K.takbir(it)] == v) { pr.remove(K.takbir(it)); pr.remove(K.takbirMsOf(it)) } }
+        }
+    }
+    /** One prayer's choice: the same as the general choice means no exception, a different one is an exception. */
+    suspend fun setTakbirOnly(p: Prayer, v: Boolean) {
+        ds.edit { pr ->
+            if (v == (pr[K.takbirAll] ?: false)) { pr.remove(K.takbir(p)); pr.remove(K.takbirMsOf(p)) } else pr[K.takbir(p)] = v
+        }
+    }
+    /** Remove the prayer's exception so it follows the general choice again. */
+    suspend fun clearTakbirException(p: Prayer) { ds.edit { it.remove(K.takbir(p)); it.remove(K.takbirMsOf(p)) } }
+    /** General stop time, for the prayers that follow a takbir-only general choice. */
+    suspend fun setTakbirMs(v: Int) = set(K.takbirMs, if (v <= 0) 0 else v.coerceIn(Sounds.TAKBIR_MIN_MS, Sounds.TAKBIR_MAX_MS))
+    /** Individual stop time of one prayer that is a takbir-only exception. */
+    suspend fun setTakbirMsFor(p: Prayer, v: Int) = set(K.takbirMsOf(p), if (v <= 0) 0 else v.coerceIn(Sounds.TAKBIR_MIN_MS, Sounds.TAKBIR_MAX_MS))
     suspend fun setReminder(p: Prayer, v: Int) = set(K.rem(p), v.coerceIn(0, 120))
     suspend fun setTheme(t: ThemeMode) = set(K.theme, t.name)
 

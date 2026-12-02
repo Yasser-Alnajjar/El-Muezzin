@@ -218,6 +218,32 @@ fun AdhanPage(s: AppSettings, store: Store, back: () -> Unit, open: (Page) -> Un
                 )
             }
         }
+        // The general choice for all the prayers; a prayer that is different below is an exception
+        val exceptions = Prayer.values().filter { s.prayers.getValue(it).mode == AlertMode.ADHAN && s.prayers.getValue(it).takbirException }
+        Panel(radius = 18.dp, padding = PaddingValues(14.dp), gap = 8.dp) {
+            Text("شكل الأذان لكل الصلوات", fontSize = 16.sp, fontWeight = FontWeight.Bold)
+            Segmented(listOf("الأذان كامل", "التكبير فقط"), if (s.takbirAll) 1 else 0, Modifier.fillMaxWidth(), height = 38.dp) {
+                scope.launch { store.setTakbirAll(it == 1) }
+            }
+            Text(
+                "ده الاختيار الأساسي لكل الصلوات. لو عايز صلاة معينة تبقى مختلفة، غيّرها من تحت وتبقى استثناء، " +
+                    "والباقي يفضل زي ما اخترت هنا.",
+                fontSize = 12.sp, color = P.muted
+            )
+            if (exceptions.isNotEmpty()) Text(
+                "الاستثناءات: " + exceptions.joinToString("، ") { it.ar } + "، ومش هتتغير لو غيّرت الاختيار ده.",
+                fontSize = 12.sp, color = P.accentText, fontWeight = FontWeight.Bold
+            )
+            // The general stop time, for every prayer that follows the general takbir-only choice
+            if (s.takbirAll) {
+                val follower = Prayer.values().firstOrNull { s.prayers.getValue(it).mode == AlertMode.ADHAN && !s.prayers.getValue(it).takbirException }
+                val testSound = follower?.let { s.prayers.getValue(it).sound } ?: Sounds.DEFAULT
+                HorizontalDivider(color = P.line)
+                TakbirExplain()
+                TakbirTuner(testSound, Sounds.nameOf(ctx, testSound), s.takbirMs, previewer, { scope.launch { store.setTakbirMs(it) } },
+                    "الثواني دي بتتطبق على كل الصلوات اللي ماشية على الاختيار العام.")
+            }
+        }
         val day = remember(s) { PrayerCalc.day(s, java.time.LocalDate.now()) }
         Prayer.values().forEach { p ->
             val ps = s.prayers.getValue(p)
@@ -245,31 +271,17 @@ fun AdhanPage(s: AppSettings, store: Store, back: () -> Unit, open: (Page) -> Un
                     Segmented(listOf("الأذان كامل", "التكبير فقط"), if (ps.takbirOnly) 1 else 0, Modifier.fillMaxWidth(), height = 38.dp) {
                         scope.launch { store.setTakbirOnly(p, it == 1) }
                     }
-                    if (ps.takbirOnly) {
-                        val endMs = Sounds.takbirEndMs(ps.sound, ps.takbirMs)
-                        val testing = previewer.playing == "takbir:${ps.sound}"
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text("يقف عند", fontSize = 14.sp, modifier = Modifier.weight(1f))
-                            TextButton(onClick = { scope.launch { store.setTakbirMs(p, endMs - Sounds.TAKBIR_STEP_MS) } }) { Text("−", fontSize = 20.sp, color = P.accentText) }
-                            Text(Fmt.ar(String.format(java.util.Locale.US, "%.1f", endMs / 1000f)) + " ث", fontSize = 15.sp, fontWeight = FontWeight.Bold)
-                            TextButton(onClick = { scope.launch { store.setTakbirMs(p, endMs + Sounds.TAKBIR_STEP_MS) } }) { Text("+", fontSize = 20.sp, color = P.accentText) }
-                            TextButton(onClick = { if (testing) previewer.stop() else previewer.takbir(ps.sound, endMs) }) {
-                                Text(if (testing) "إيقاف" else "تجربة", fontSize = 13.sp, color = P.accentText, fontWeight = FontWeight.Bold)
-                            }
+                    if (ps.takbirException) Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("استثناء من الاختيار العام", fontSize = 12.sp, color = P.accentText, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                        TextButton(onClick = { previewer.stop(); scope.launch { store.clearTakbirException(p) } }) {
+                            Text("رجّعها للعام", fontSize = 12.sp, color = P.muted)
                         }
-                        Text(
-                            "هيقول \"الله أكبر، الله أكبر\" كتذكير بدخول الوقت وبعدها يقف.\n\n" +
-                                "إزاي تظبط مكان الوقوف:\n" +
-                                "١. اضغط \"تجربة\" واسمع الصوت لحد ما يقف.\n" +
-                                "٢. لو وقف قبل ما تخلص التكبيرتين، زوّد الثواني بزرار +.\n" +
-                                "٣. لو كمّل بعد التكبيرتين، قلّل الثواني بزرار −.\n" +
-                                "٤. جرّب تاني لحد ما يقف في المكان الصح.\n\n" +
-                                "ولو ضفت صوت جديد من مكتبة الأصوات، ظبطه بنفس الطريقة.",
-                            fontSize = 12.sp, lineHeight = 20.sp, color = P.muted
-                        )
-                        if (ps.takbirMs > 0) TextButton(onClick = { previewer.stop(); scope.launch { store.setTakbirMs(p, 0) } }) {
-                            Text("رجّعه تلقائي", fontSize = 12.sp, color = P.muted)
-                        }
+                    }
+                    // Only a takbir-only exception to a full-adhan general choice needs a stop time (with its test and explanation)
+                    if (!s.takbirAll && ps.takbirException && ps.takbirOnly) {
+                        TakbirExplain()
+                        TakbirTuner(ps.sound, Sounds.nameOf(ctx, ps.sound), ps.takbirMs, previewer,
+                            { scope.launch { store.setTakbirMsFor(p, it) } }, "الثواني دي لـ ${p.ar} بس.")
                     }
                 }
             }
@@ -619,6 +631,39 @@ private fun BarPreview(s: AppSettings, now: Long) {
 }
 
 // ---------------- Shared helpers ----------------
+
+/** What "takbir only" does and how to set where it stops; shown only for a takbir-only exception. */
+@Composable
+private fun TakbirExplain() {
+    Text(
+        "هيقول \"الله أكبر، الله أكبر\" كتذكير بدخول الوقت وبعدها يقف.\n\n" +
+            "إزاي تظبط مكان الوقوف:\n" +
+            "١. اضغط \"تجربة\" واسمع الصوت لحد ما يقف.\n" +
+            "٢. لو وقف قبل ما تخلص التكبيرتين، زوّد الثواني بزرار +.\n" +
+            "٣. لو كمّل بعد التكبيرتين، قلّل الثواني بزرار −.\n" +
+            "٤. جرّب تاني لحد ما يقف في المكان الصح.\n\n" +
+            "ولو ضفت صوت جديد من مكتبة الأصوات، ظبطه بنفس الطريقة.",
+        fontSize = 12.sp, lineHeight = 20.sp, color = P.muted
+    )
+}
+
+/** Stop time of the takbir-only reminder: − / + in half seconds, a test button that plays it exactly as it will stop, and how to use them. */
+@Composable
+private fun TakbirTuner(sound: String, soundName: String, savedMs: Int, previewer: Previewer, onSet: (Int) -> Unit, scopeNote: String) {
+    val endMs = Sounds.takbirEndMs(sound, savedMs)
+    val testing = previewer.playing == "takbir:$sound"
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text("يقف عند", fontSize = 14.sp, modifier = Modifier.weight(1f))
+        TextButton(onClick = { onSet(endMs - Sounds.TAKBIR_STEP_MS) }) { Text("−", fontSize = 20.sp, color = P.accentText) }
+        Text(Fmt.ar(String.format(java.util.Locale.US, "%.1f", endMs / 1000f)) + " ث", fontSize = 15.sp, fontWeight = FontWeight.Bold)
+        TextButton(onClick = { onSet(endMs + Sounds.TAKBIR_STEP_MS) }) { Text("+", fontSize = 20.sp, color = P.accentText) }
+        TextButton(onClick = { if (testing) previewer.stop() else previewer.takbir(sound, endMs) }) {
+            Text(if (testing) "إيقاف" else "تجربة", fontSize = 13.sp, color = P.accentText, fontWeight = FontWeight.Bold)
+        }
+    }
+    Text("التجربة بصوت: $soundName. $scopeNote", fontSize = 12.sp, color = P.muted)
+    if (savedMs > 0) TextButton(onClick = { previewer.stop(); onSet(0) }) { Text("رجّعه تلقائي", fontSize = 12.sp, color = P.muted) }
+}
 
 /** Preview the sound before choosing it. */
 class Previewer(private val ctx: Context) {

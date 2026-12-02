@@ -45,7 +45,9 @@ class AdhanService : Service() {
             .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "muezzin:adhan").apply { acquire(10 * 60_000L) }
 
         val takbirOnly = s.prayers.getValue(prayer).takbirOnly
-        val takbirMs = s.prayers.getValue(prayer).takbirMs
+        val ps = s.prayers.getValue(prayer)
+        // A takbir-only exception has its own stop time; a prayer that follows the general takbir-only choice uses the general one
+        val takbirMs = if (ps.takbirException) ps.takbirMs else s.takbirMs
         play(soundId)
         // The reminder version is short, so it starts at full volume and fades out at the end of the takbir
         if (takbirOnly) scheduleTakbirEnd(Sounds.takbirEndMs(playedId, takbirMs)) else if (s.fadeIn) fadeIn()
