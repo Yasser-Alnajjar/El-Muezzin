@@ -54,9 +54,18 @@ object Notifier {
     fun isStableSoundUri(uri: String?): Boolean =
         uri != null && Regex("""^android\.resource://[^/]+/raw/[A-Za-z_][A-Za-z0-9_]*$""").matches(uri)
 
+    private fun oldBarBlocked(nm: NotificationManager) =
+        nm.getNotificationChannel(CH_BAR_OLD)?.importance == NotificationManager.IMPORTANCE_NONE
+
+    /** The channel the pinned bar posts to: the new one, or the old one if the user had blocked it. */
+    private fun barChannel(ctx: Context) =
+        if (oldBarBlocked(ctx.getSystemService(NotificationManager::class.java))) CH_BAR_OLD else CH_BAR
+
     fun ensureChannels(ctx: Context) {
         val nm = ctx.getSystemService(NotificationManager::class.java)
-        nm.deleteNotificationChannel(CH_BAR_OLD)
+        // Migrate away from the old silent channel unless the user blocked it on purpose: then we keep respecting that choice
+        val migrateBar = !oldBarBlocked(nm)
+        if (migrateBar) nm.deleteNotificationChannel(CH_BAR_OLD)
         nm.notificationChannels
             .filter { it.id.startsWith(REMINDER_PREFIX) && it.id != CH_PRAYER_REMINDER }
             .forEach { nm.deleteNotificationChannel(it.id) }
@@ -85,11 +94,13 @@ object Notifier {
                     setSound(null, null); enableVibration(false); setShowBadge(false)
                 },
                 NotificationChannel(CH_UPDATE, "تحديثات التطبيق", NotificationManager.IMPORTANCE_DEFAULT),
-                NotificationChannel(CH_BAR, "شريط المواقيت الثابت", NotificationManager.IMPORTANCE_DEFAULT).apply {
-                    setSound(null, null); enableVibration(false); setShowBadge(false)
-                    lockscreenVisibility = Notification.VISIBILITY_PUBLIC
-                }
             )
+        )
+        if (migrateBar) nm.createNotificationChannel(
+            NotificationChannel(CH_BAR, "شريط المواقيت الثابت", NotificationManager.IMPORTANCE_DEFAULT).apply {
+                setSound(null, null); enableVibration(false); setShowBadge(false)
+                lockscreenVisibility = Notification.VISIBILITY_PUBLIC
+            }
         )
     }
 
@@ -310,7 +321,7 @@ object Notifier {
                 th.text(big, times[i]) { it.on }
             }
         }
-        val n = base(ctx, CH_BAR)
+        val n = base(ctx, barChannel(ctx))
             .setColor(th.cur.accent.toArgb())
             .setStyle(NotificationCompat.DecoratedCustomViewStyle())
             .setCustomContentView(small)
