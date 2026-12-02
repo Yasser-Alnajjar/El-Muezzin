@@ -69,6 +69,12 @@
 قائمة مفصّلة بكل مميزات التطبيق في [docs/FEATURES.md](docs/FEATURES.md).
 
 ## للمطوّرين
+**إصدار جديد:** الإصدار بيطلع من الـtag بس. اعمل tag برقم أكبر من آخر إصدار وادفعه:
+```bash
+git tag v1.0.23 && git push origin v1.0.23
+```
+الـworkflow بيبني ويوقّع الـAPK والـAAB وينشر Release بنفس اسم الـtag. رقم آخر خانة هو `versionCode`، ولازم يزيد دايماً لأن تحديث التطبيق من جوه بيقارن بيه. أي push عادي بيبني بس من غير ما ينشر Release.
+
 النشر على Google Play: [docs/PLAY_STORE.md](docs/PLAY_STORE.md).
 
 ## الترخيص

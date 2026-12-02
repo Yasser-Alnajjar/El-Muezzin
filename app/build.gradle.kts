@@ -12,8 +12,9 @@ android {
         applicationId = "io.github.yasseralnajjar.muezzin"
         minSdk = 26
         targetSdk = 36
-        versionCode = (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInt()
-        versionName = "1.0." + (System.getenv("GITHUB_RUN_NUMBER") ?: "0")
+        // Set by the GitHub workflow from the release tag (vX.Y.Z); local builds use these defaults
+        versionCode = (System.getenv("VERSION_CODE") ?: "1").toInt()
+        versionName = System.getenv("VERSION_NAME") ?: "1.0.0"
     }
 
     // Signing uses a fixed key from GitHub Secrets (environment variables); without them the build is signed with the debug key.
