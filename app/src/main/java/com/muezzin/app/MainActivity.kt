@@ -38,7 +38,7 @@ class MainActivity : ComponentActivity() {
                 }
             }
             MuezzinTheme(dark, s.colorTheme, s.fontScale) {
-                // الغطاء بيظهر مرة واحدة في كل فتحة للتطبيق (مش بيتكرر مع تدوير الشاشة)
+                // The intro overlay shows once per app launch (not repeated on screen rotation)
                 var showIntro by rememberSaveable { mutableStateOf(savedInstanceState == null) }
                 Box {
                     App(store, s)

@@ -52,7 +52,7 @@ fun Panel(
 fun SectionLabel(text: String, color: Color = P.accentText) =
     Text(text, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = color)
 
-/** عنوان الصفحة، مع "رجوع" للصفحات الفرعية. */
+/** Page title, with a "back" button for sub-pages. */
 @Composable
 fun PageHeader(title: String, sub: String? = null, onBack: (() -> Unit)? = null) {
     Row(Modifier.fillMaxWidth().heightIn(min = 44.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -66,7 +66,7 @@ fun PageHeader(title: String, sub: String? = null, onBack: (() -> Unit)? = null)
     }
 }
 
-/** أزرار متجاورة لاختيار خيار واحد. */
+/** Side-by-side buttons for choosing one option. */
 @Composable
 fun Segmented(
     options: List<String>,
@@ -163,7 +163,7 @@ fun OutlineButton(text: String, modifier: Modifier = Modifier, onClick: () -> Un
     ) { Text(text, fontSize = 15.sp, color = P.accentText) }
 }
 
-/** صف في قائمة الإعدادات يفتح صفحة فرعية. */
+/** A row in the settings list that opens a sub-page. */
 @Composable
 fun NavRow(icon: ImageVector, title: String, sub: String, divider: Boolean, iconTint: Color = P.accentText, subColor: Color = P.muted, onClick: () -> Unit) {
     Column {
@@ -186,7 +186,7 @@ fun NavRow(icon: ImageVector, title: String, sub: String, divider: Boolean, icon
     }
 }
 
-/** شرطات تقدم مثل التصميم (مثلاً ٣ من ٥ صلوات). */
+/** Progress dashes as in the design (e.g. 3 of 5 prayers). */
 @Composable
 fun Dashes(done: Int, total: Int, modifier: Modifier = Modifier, height: Dp = 6.dp) {
     Row(modifier, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -199,7 +199,7 @@ fun Dashes(done: Int, total: Int, modifier: Modifier = Modifier, height: Dp = 6.
     }
 }
 
-/** حلقة تقدم دائرية مع محتوى في المنتصف. */
+/** Circular progress ring with content in the middle. */
 @Composable
 fun Ring(progress: Float, size: Dp, stroke: Dp, content: @Composable BoxScope.() -> Unit) {
     val p = P
@@ -233,7 +233,7 @@ fun Chip(text: String, selected: Boolean, modifier: Modifier = Modifier, onClick
 fun Modifier.outlineIf(on: Boolean, color: Color, radius: Dp) =
     if (on) this.border(2.dp, color, RoundedCornerShape(radius)) else this
 
-/** خلفية الليل: تدرج أزرق ونجوم صغيرة في الوضع الداكن، ولون سادة في الفاتح. */
+/** Night background: a blue gradient with small stars in dark mode, a plain color in light mode. */
 @Composable
 fun NightSky(modifier: Modifier = Modifier) {
     val p = P
@@ -256,7 +256,7 @@ fun NightSky(modifier: Modifier = Modifier) {
     }
 }
 
-/** قوس الشمس: يبدأ من اليمين، والنقطة تقف عند نسبة التقدم. */
+/** Sun arc: starts from the right, and the dot stops at the progress fraction. */
 @Composable
 fun SunArc(progress: Float, modifier: Modifier = Modifier) {
     val p = P

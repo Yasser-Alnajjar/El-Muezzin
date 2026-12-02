@@ -92,7 +92,7 @@ fun QiblaScreen(s: AppSettings) {
                 val rad = size.minDimension / 2 - 20f
                 drawCircle(p.card, rad, c)
                 drawCircle(p.track, rad, c, style = Stroke(32f))
-                // القرص يدور عكس اتجاه الموبايل ليبقى الشمال الحقيقي للأعلى
+                // The dial rotates opposite to the phone so true north stays up
                 rotate(-azimuth, c) {
                     for (i in 0 until 4) rotate(i * 90f, c) {
                         drawLine(p.muted.copy(alpha = 0.5f), Offset(c.x, c.y - rad + 26f), Offset(c.x, c.y - rad + 40f), 4f)
@@ -113,7 +113,7 @@ fun QiblaScreen(s: AppSettings) {
                 }
                 drawCircle(p.card2, 72f, c)
                 drawCircle(p.accent, 72f, c, style = Stroke(4f))
-                // الكعبة: جسم أسود بإطار فاتح، وحزام ذهبي وباب
+                // The Kaaba: a black body with a light frame, a golden band and a door
                 val kw = 64f; val kh = 60f
                 val tl = Offset(c.x - kw / 2, c.y - kh / 2)
                 drawRect(Color(0xFF111111), tl, androidx.compose.ui.geometry.Size(kw, kh))

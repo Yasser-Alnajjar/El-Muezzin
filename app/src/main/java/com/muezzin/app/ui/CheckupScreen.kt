@@ -42,9 +42,9 @@ import com.muezzin.app.*
 private enum class CheckState { OK, WARN, TODO }
 
 /**
- * بند في قايمة الفحص.
- * [manual]: المستخدم هو اللي بيأكّده (تجربة صوت مثلاً) ومحفوظ في الجهاز. وغير كده بيتفحص تلقائي من النظام.
- * [required]: اللي مش مطلوب (اختياري) مش داخل في العدّاد.
+ * An item in the checkup list.
+ * [manual]: the user confirms it (e.g. a sound test) and it is saved on the device. Otherwise it is checked automatically from the system.
+ * [required]: items that are not required (optional) are not included in the counter.
  */
 private class CheckItem(
     val id: String,
@@ -77,7 +77,7 @@ private fun buildItems(ctx: Context, s: AppSettings, open: (Page) -> Unit): List
     val h = Health.status(ctx)
     val items = mutableListOf<CheckItem>()
 
-    // ---- أساسي: كل ده بيتفحص تلقائي من النظام ----
+    // ---- Essential: all of this is checked automatically from the system ----
     items += CheckItem("notif", "الإشعارات مفعّلة",
         if (h.notifOn) "تمام، الأذان والتذكيرات هتظهر" else "الإشعارات مقفولة، ومن غيرها مفيش أذان ولا تذكير",
         if (h.notifOn) CheckState.OK else CheckState.WARN, true, if (h.notifOn) null else "فتح الإعدادات") { launch(ctx, appNotifSettings(ctx)) }
@@ -94,7 +94,7 @@ private fun buildItems(ctx: Context, s: AppSettings, open: (Page) -> Unit): List
         launch(ctx, Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
     }
 
-    // الشغل في الخلفية: التطبيق بيكتشفه بنفسه من حالة النظام ومن المنبّهات اللي اشتغلت فعلاً
+    // Background work: the app detects it by itself from the system state and from the alarms that actually fired
     val reasons = buildList {
         if (h.bgRestricted) add("التطبيق مقيّد في الخلفية من إعدادات البطارية")
         if (h.standbyRestricted) add("النظام حطّ التطبيق في أقصى درجات التقييد")
@@ -111,7 +111,7 @@ private fun buildItems(ctx: Context, s: AppSettings, open: (Page) -> Unit): List
         "${s.place}، لو مش مدينتك غيّرها علشان المواقيت تطلع صح",
         CheckState.OK, true, "تغيير") { open(Page.LOCATION) }
 
-    // ---- الصوت ----
+    // ---- Sound ----
     items += CheckItem("ringer", "الموبايل على الوضع العادي",
         if (h.ringerNormal) "الوضع عادي، تنبيه التذكير هيطلع بصوت" else "على الصامت أو عدم الإزعاج: تنبيه التذكير هيظهر من غير صوت (الأذان نفسه بيشتغل بصوت الميديا)",
         if (h.ringerNormal) CheckState.OK else CheckState.WARN, true, if (h.ringerNormal) null else "إعدادات الصوت") { launch(ctx, Intent(Settings.ACTION_SOUND_SETTINGS)) }
@@ -119,7 +119,7 @@ private fun buildItems(ctx: Context, s: AppSettings, open: (Page) -> Unit): List
     items += CheckItem("volume", "صوت الميديا مرفوع",
         if (!h.volumeOk) "الأذان بيشتغل بصوت الميديا وهو صفر دلوقتي" else "مستواه ${Fmt.ar(h.volumePct)}٪ والأذان بيشتغل بيه",
         if (!h.volumeOk) CheckState.WARN else CheckState.OK, true, if (!h.volumeOk) "ارفع الصوت" else null) {
-        // من غير ما نفتح الإعدادات: نرفع صوت الميديا لأقصى مستوى مباشرة
+        // Without opening settings: raise the media volume to the maximum directly
         val a = ctx.getSystemService(AudioManager::class.java)
         runCatching { a.setStreamVolume(AudioManager.STREAM_MUSIC, a.getStreamMaxVolume(AudioManager.STREAM_MUSIC), AudioManager.FLAG_SHOW_UI) }
     }
@@ -131,7 +131,7 @@ private fun buildItems(ctx: Context, s: AppSettings, open: (Page) -> Unit): List
             .putExtra(Settings.EXTRA_APP_PACKAGE, ctx.packageName).putExtra(Settings.EXTRA_CHANNEL_ID, Notifier.CH_PRAYER_REMINDER))
     }
 
-    // ---- تجارب لازم المستخدم يسمعها بنفسه (التطبيق مش قادر يعرف إنك سمعت) ----
+    // ---- Tests the user must hear for themselves (the app can't know you heard it) ----
     items += CheckItem("test_adhan", "جرّب الأذان",
         if ("test_adhan" in done) "سمعته وتمام" else "شغّله وتأكد إنك سامعه، وزر الصوت بيوقفه",
         if ("test_adhan" in done) CheckState.OK else CheckState.TODO, true, "شغّل الأذان", manual = true) { AdhanService.test(ctx) }
@@ -140,7 +140,7 @@ private fun buildItems(ctx: Context, s: AppSettings, open: (Page) -> Unit): List
         if ("test_reminder" in done) "سمعته وتمام" else "هيظهر إشعار تجريبي بصوته",
         if ("test_reminder" in done) CheckState.OK else CheckState.TODO, true, "ابعت تجربة", manual = true) { Notifier.testReminder(ctx) }
 
-    // ---- اختياري ----
+    // ---- Optional ----
     items += CheckItem("quiet", "السماح بكتم الموبايل",
         if (h.quiet) "مسموح، زر \"صامت ٣٠ دقيقة\" شغال" else "علشان زر \"صامت\" في إشعار الأذان يقدر يكتم الموبايل وقت الصلاة",
         if (h.quiet) CheckState.OK else CheckState.WARN, false, if (h.quiet) null else "سماح") {
@@ -149,13 +149,13 @@ private fun buildItems(ctx: Context, s: AppSettings, open: (Page) -> Unit): List
     return items
 }
 
-/** عدّاد قايمة الفحص: (الجاهز، المطلوب). بيتستخدم في الإعدادات الرئيسية. */
+/** Checkup list counter: (ready, required). Used on the main settings page. */
 fun checkupSummary(ctx: Context, s: AppSettings): Pair<Int, Int> {
     val req = buildItems(ctx, s) {}.filter { it.required }
     return req.count { it.state == CheckState.OK } to req.size
 }
 
-/** بيزوّد رقم كل ما المستخدم يرجع للتطبيق (مثلاً من إعدادات النظام)، فالقايمة تتحدّث لوحدها. */
+/** Increments a number each time the user returns to the app (e.g. from system settings), so the list refreshes itself. */
 @Composable
 fun rememberResumeTick(): Int {
     var tick by remember { mutableIntStateOf(0) }
@@ -172,7 +172,7 @@ fun rememberResumeTick(): Int {
 fun CheckupPage(s: AppSettings, open: (Page) -> Unit, back: () -> Unit) {
     val ctx = LocalContext.current
     val resume = rememberResumeTick()
-    var local by remember { mutableIntStateOf(0) } // بيتزوّد لما المستخدم يأكّد بند
+    var local by remember { mutableIntStateOf(0) } // Incremented when the user confirms an item
     val items = remember(resume, local, s) { buildItems(ctx, s, open) }
     val required = items.filter { it.required }
     val ok = required.count { it.state == CheckState.OK }

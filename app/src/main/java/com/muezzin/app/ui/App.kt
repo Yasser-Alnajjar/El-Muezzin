@@ -33,14 +33,14 @@ import com.muezzin.app.Store
 
 enum class Tab(val label: String) { TIMES("المواقيت"), AZKAR("الأذكار"), QIBLA("القبلة"), CALENDAR("التقويم"), SETTINGS("الإعدادات") }
 
-/** الصفحات الفرعية، كل قسم في صفحة لوحده. */
+/** Sub-pages, each section on its own page. */
 enum class Page { LOCATION, ADHAN, AUDIO, REMINDERS, APPEARANCE, RAMADAN, ABOUT, SUPPORT, CHECKUP }
 
 @Composable
 fun App(store: Store, s: AppSettings) {
     val ctx = LocalContext.current
     var tab by rememberSaveable { mutableStateOf(Tab.TIMES) }
-    // مكدّس الصفحات الفرعية المفتوحة
+    // Stack of open sub-pages
     var pageStack by rememberSaveable { mutableStateOf(intArrayOf()) }
     val page: Page? = pageStack.lastOrNull()?.let { Page.values()[it] }
     var azkarCat by rememberSaveable { mutableStateOf<String?>(null) }
@@ -51,11 +51,11 @@ fun App(store: Store, s: AppSettings) {
     LaunchedEffect(Unit) {
         if (Build.VERSION.SDK_INT >= 33) notifPerm.launch(Manifest.permission.POST_NOTIFICATIONS)
     }
-    // أي تغيير في الإعدادات يعيد الجدولة ويحدّث الشريط الثابت والويدجت
+    // Any settings change reschedules and refreshes the pinned bar and widgets
     LaunchedEffect(s) { Scheduler.scheduleAll(ctx, s) }
 
-    // زرار الرجوع: يرجّع خطوة واحدة داخل الصفحات الفرعية. وفي أي تبويب رئيسي يظهر تنبيه "اضغط مرتين للخروج".
-    // ضغطتين ورا بعض (خلال ثانيتين) في أي مكان يخرجوا من التطبيق.
+    // Back button: goes back one step inside sub-pages. On any main tab it shows a "press twice to exit" hint.
+    // Two presses in a row (within two seconds) anywhere exit the app.
     var lastBack by remember { mutableLongStateOf(0L) }
     BackHandler {
         val now = android.os.SystemClock.elapsedRealtime()
@@ -70,11 +70,11 @@ fun App(store: Store, s: AppSettings) {
 
     val open: (Page) -> Unit = { pageStack = pageStack + it.ordinal }
 
-    // تنبيه عام فوق كل الصفحات: مرة واحدة كل فتحة للتطبيق، ويقدر المستخدم يقفله.
-    // بيظهر بس لو في حاجة بتمنع الأذان أو التذكير يشتغلوا فعلاً، وبيختفي لوحده لو اتصلّحت.
+    // Global banner above all pages: once per app launch, and the user can dismiss it.
+    // Shown only if something actually prevents the adhan or reminder from working, and disappears by itself once fixed.
     var bannerDismissed by rememberSaveable { mutableStateOf(false) }
     var bannerReady by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) { kotlinx.coroutines.delay(2400); bannerReady = true } // بعد ما أنيميشن الافتتاح يخلص
+    LaunchedEffect(Unit) { kotlinx.coroutines.delay(2400); bannerReady = true } // After the intro animation finishes
     val resume = rememberResumeTick()
     val issues = remember(resume, s) { Health.blocking(ctx) }
     val back: () -> Unit = { pageStack = pageStack.copyOf(maxOf(pageStack.size - 1, 0)) }
@@ -148,7 +148,7 @@ fun App(store: Store, s: AppSettings) {
 }
 
 
-/** تنبيه أحمر بيشرح إيه اللي بيمنع الأذان يشتغل، مع زر يفتح فحص التشغيل وزر X للإغلاق. */
+/** Red banner explaining what prevents the adhan from working, with a button that opens the checkup and an X button to dismiss. */
 @Composable
 private fun IssueBanner(issues: List<String>, onOpen: () -> Unit, onClose: () -> Unit) {
     androidx.compose.foundation.layout.Row(

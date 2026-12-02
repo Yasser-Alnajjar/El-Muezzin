@@ -48,10 +48,10 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextDirection
 import kotlinx.coroutines.delay
 
-/** بيانات صفحة "حول". عدّل أو أضف هنا. */
+/** Data for the "About" page. Edit or add here. */
 private const val DEVELOPER_NAME = "ياسر النجار"
 
-/** حساب InstaPay للدعم الاختياري، والرابط بيفتح التحويل مباشرة. */
+/** InstaPay account for optional support; the link opens the transfer directly. */
 const val INSTAPAY_HANDLE = "yasseralnajjar26@instapay"
 const val INSTAPAY_LINK = "https://ipn.eg/S/yasseralnajjar26/instapay/0wjdLi"
 
@@ -59,7 +59,7 @@ private enum class LinkKind { WEB, FACEBOOK, LINKEDIN, MAIL }
 
 private data class AboutLink(val label: String, val url: String, val kind: LinkKind)
 
-/** الروابط (الموقع، الحسابات...). كل رابط يفتح لما المستخدم يضغط عليه. */
+/** Links (website, accounts...). Each link opens when the user taps it. */
 private val LINKS = listOf(
     AboutLink("الموقع الخاص بي", "https://yasseralnajjar.vercel.app/", LinkKind.WEB),
     AboutLink("فيسبوك", "https://www.facebook.com/yasseralnajjar23", LinkKind.FACEBOOK),
@@ -153,7 +153,7 @@ fun SupportPage(back: () -> Unit) {
                 color = P.muted, textAlign = TextAlign.Center)
         }
 
-        // معلومات الدعم
+        // Support info
         Panel(padding = PaddingValues(0.dp), gap = 0.dp) {
             SupportInfoRow(Icons.Filled.Favorite, "المؤذن معمول لله وحده",
                 "المؤذن معمول لله وحده، وهيفضل مجانيًا وبدون إعلانات.")
@@ -165,7 +165,7 @@ fun SupportPage(back: () -> Unit) {
                 "لو التطبيق بيفيدك وحابب تساعد في استمرار وجوده وتطويره، تقدر تساهم بدعم اختياري يساعد في تغطية المصاريف دي.")
         }
 
-        // طبيعة الدعم
+        // Nature of the support
         Row(
             Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(P.okBg).padding(16.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp)
@@ -237,7 +237,7 @@ private fun SupportInfoRow(icon: androidx.compose.ui.graphics.vector.ImageVector
     }
 }
 
-/** أيقونة الرابط: فيسبوك ولينكدإن بألوانهم، والباقي بلون التطبيق. */
+/** Link icon: Facebook and LinkedIn in their brand colors, the rest in the app color. */
 @Composable
 private fun LinkBadge(kind: LinkKind) {
     val shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp)

@@ -22,9 +22,9 @@ object Notifier {
     const val CH_SILENT = "prayer_silent"
     const val CH_REMINDER = "reminder"
     /**
-     * قاعدة ثابتة: الصوت في القناة بيتحفظ بالاسم (raw/reminder_soon) مش برقم المورد، لأن الرقم بيتغير مع كل نسخة.
-     * القناة ما بتتعدّلش بعد إنشائها (وإعادة إنشائها بنفس الـ ID بترجّع الإعدادات القديمة)، فالـ ID بيتحسب من إعداداتها:
-     * أي تغيير في الصوت أو الأهمية بيطلّع ID جديد تلقائياً والقديمة بتتمسح.
+     * Fixed rule: the channel sound is stored by name (raw/reminder_soon), not by resource id, because the id changes with every build.
+     * A channel can't be modified after creation (and recreating it with the same ID restores the old settings), so the ID is derived from its settings:
+     * Any change in sound or importance produces a new ID automatically and the old channel is deleted.
      */
     const val REMINDER_SOUND = "reminder_soon"
     private const val REMINDER_PREFIX = "prayer_reminder"
@@ -45,7 +45,7 @@ object Notifier {
     fun reminderSoundUri(ctx: Context): Uri =
         Uri.parse("${ContentResolver.SCHEME_ANDROID_RESOURCE}://${ctx.packageName}/raw/$REMINDER_SOUND")
 
-    /** true لو مسار الصوت بالاسم (…/raw/name) مش برقم مورد (…/2131296256). */
+    /** true if the sound URI uses the name (.../raw/name), not a resource id (.../2131296256). */
     fun isStableSoundUri(uri: String?): Boolean =
         uri != null && Regex("""^android\.resource://[^/]+/raw/[A-Za-z_][A-Za-z0-9_]*$""").matches(uri)
 
@@ -96,7 +96,7 @@ object Notifier {
 
     fun prayerId(p: Prayer) = 100 + p.ordinal
 
-    /** زر "صليت": يسجّل الصلاة في السجل من الإشعار. */
+    /** The "I prayed" button: logs the prayer from the notification. */
     private fun prayedAction(ctx: Context, p: Prayer) = NotificationCompat.Action(
         0, "صليت",
         PendingIntent.getBroadcast(
@@ -108,7 +108,7 @@ object Notifier {
         )
     )
 
-    /** زر "صامت ٣٠ دقيقة"؛ لو صلاحية عدم الإزعاج غير ممنوحة يفتح شاشة منحها. */
+    /** The "Silent for 30 minutes" button; if Do Not Disturb access is not granted it opens the screen to grant it. */
     private fun quietAction(ctx: Context) =
         if (Quiet.granted(ctx)) NotificationCompat.Action(
             0, "صامت ${Fmt.ar(Quiet.MINUTES)} دقيقة",
@@ -125,7 +125,7 @@ object Notifier {
             )
         )
 
-    /** إشعار الكتم النشط، مع زر لإلغائه قبل انتهاء المدة. */
+    /** Active silence notification, with a button to cancel it before the time is up. */
     fun quiet(ctx: Context, until: Long) = post(
         ctx, Quiet.ID_QUIET,
         base(ctx, CH_QUIET)
@@ -140,7 +140,7 @@ object Notifier {
             .build()
     )
 
-    /** بعد انتهاء الأذان يختفي إشعاره، فنترك هذا ليبقى زر التسجيل والكتم. */
+    /** The adhan notification disappears when it ends, so we leave this one to keep the log and silence buttons. */
     fun afterAdhan(ctx: Context, p: Prayer) = post(
         ctx, prayerId(p),
         base(ctx, CH_SILENT)
@@ -171,7 +171,7 @@ object Notifier {
             .addAction(quietAction(ctx))
             .build()
 
-    /** دخول الوقت بدون أذان: اهتزاز أو صامت. */
+    /** Prayer time without adhan: vibrate or silent. */
     fun prayer(ctx: Context, p: Prayer, vibrate: Boolean) = post(
         ctx, prayerId(p),
         base(ctx, if (vibrate) CH_VIBRATE else CH_SILENT)
@@ -193,7 +193,7 @@ object Notifier {
             .build()
     )
 
-    /** إشعار تجريبي على قناة التذكير نفسها، من صفحة فحص التشغيل. */
+    /** Test notification on the reminder channel itself, from the checkup page. */
     fun testReminder(ctx: Context) = post(
         ctx, 299,
         base(ctx, CH_PRAYER_REMINDER)
@@ -238,7 +238,7 @@ object Notifier {
             .build()
     )
 
-    /** الشريط الثابت: الصلاة القادمة مع عدّاد تنازلي يعمل بدون تحديث، ومواقيت اليوم عند الفتح. */
+    /** Pinned bar: next prayer with a countdown that runs without updates, and today's times when expanded. */
     fun updateBar(ctx: Context, s: AppSettings) {
         val nm = ctx.getSystemService(NotificationManager::class.java)
         if (!s.bar) { nm.cancel(ID_BAR); return }
@@ -292,8 +292,8 @@ object Notifier {
             .setShowWhen(false)
             .setCategory(NotificationCompat.CATEGORY_STATUS)
             .setPriority(NotificationCompat.PRIORITY_LOW)
-            // من أندرويد ١٤ يقدر المستخدم يسحب الإشعار المثبّت، فنعيد نشره فوراً.
-            // لإخفائه نهائياً: إعدادات التطبيق ← المظهر والإشعار الثابت.
+            // From Android 14 the user can swipe away the pinned notification, so we repost it immediately.
+            // To hide it permanently: app settings -> Appearance and pinned notification.
             .setDeleteIntent(
                 PendingIntent.getBroadcast(
                     ctx, 403, Intent(ctx, AlarmReceiver::class.java).setAction(AlarmReceiver.ACTION_BAR_DISMISSED),

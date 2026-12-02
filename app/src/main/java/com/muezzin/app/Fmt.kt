@@ -5,7 +5,7 @@ import java.time.LocalDate
 import java.time.ZoneId
 import java.util.Locale
 
-/** تنسيق الأرقام والأوقات بالعربية (أرقام عربية مشرقية). */
+/** Formats numbers and times in Arabic (Eastern Arabic digits). */
 object Fmt {
     private const val DIGITS = "٠١٢٣٤٥٦٧٨٩"
 
@@ -13,7 +13,7 @@ object Fmt {
         s.toString().forEach { append(if (it in '0'..'9') DIGITS[it - '0'] else it) }
     }
 
-    /** "٥:٠٠ م" */
+    /** e.g. "5:00 PM" in Arabic digits */
     fun time(t: Long, suffix: Boolean = true): String {
         val lt = Instant.ofEpochMilli(t).atZone(ZoneId.systemDefault()).toLocalTime()
         var h = lt.hour % 12
@@ -22,19 +22,19 @@ object Fmt {
         return if (suffix) base + if (lt.hour < 12) " ص" else " م" else base
     }
 
-    /** "٠١:٢٨:١٤" */
+    /** e.g. "01:28:14" in Arabic digits */
     fun countdown(ms: Long): String {
         val s = (ms / 1000).coerceAtLeast(0)
         return ar(String.format(Locale.US, "%02d:%02d:%02d", s / 3600, s % 3600 / 60, s % 60))
     }
 
-    /** "١:٢٨" ساعات:دقائق */
+    /** e.g. "1:28" as hours:minutes in Arabic digits */
     fun short(ms: Long): String {
         val m = (ms / 60_000).coerceAtLeast(0)
         return ar(String.format(Locale.US, "%d:%02d", m / 60, m % 60))
     }
 
-    /** دقيقة من اليوم ← "١٠:٠٠ ص" */
+    /** Minute of day -> e.g. "10:00 AM" in Arabic digits */
     fun minuteOfDay(m: Int): String {
         var h = (m / 60) % 12
         if (h == 0) h = 12
@@ -49,9 +49,9 @@ object Fmt {
 
     fun weekday(d: LocalDate) = weekDays[d.dayOfWeek.ordinal]
 
-    /** "١ ديسمبر ٢٠٢٦" */
+    /** e.g. "1 December 2026" in Arabic digits */
     fun greg(d: LocalDate) = ar("${d.dayOfMonth} ${gregMonths[d.monthValue - 1]} ${d.year}")
 
-    /** "١ ديسمبر": اليوم والشهر كاملين من غير سنة، ومن غير اختصار لاسم الشهر لأنه مش سليم في العربي. */
+    /** e.g. "1 December": full day and month without the year, and no abbreviated month name because abbreviations are not valid Arabic. */
     fun gregShort(d: LocalDate) = ar("${d.dayOfMonth} ${gregMonths[d.monthValue - 1]}")
 }

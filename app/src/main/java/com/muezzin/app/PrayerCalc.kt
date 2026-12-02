@@ -25,16 +25,16 @@ object PrayerCalc {
         "MOON_SIGHTING_COMMITTEE" to "لجنة رؤية الهلال"
     )
 
-    /** الإمساك قبل الفجر بعشر دقائق (المعمول به في مصر). */
+    /** Imsak is ten minutes before Fajr (the practice in Egypt). */
     const val IMSAK_MINUTES = 10
 
     class Day(val date: LocalDate, val sunrise: Long, val times: Map<Prayer, Long>) {
-        /** وقت الصلاة، والشروق وقته منفصل عن الفرائض. */
+        /** Prayer time; Shuruq time is separate from the obligatory prayers. */
         fun timeOf(p: Prayer) = times.getValue(p)
         val imsak get() = times.getValue(Prayer.FAJR) - IMSAK_MINUTES * 60_000L
     }
 
-    /** مواقيت يوم معيّن بعد تطبيق تعديل الدقائق لكل صلاة. */
+    /** Times for a given day after applying each prayer's minute adjustment. */
     fun day(s: AppSettings, date: LocalDate): Day {
         val params = CalculationMethod.valueOf(s.method).parameters
         params.madhab = Madhab.valueOf(s.madhab)
@@ -61,12 +61,12 @@ object PrayerCalc {
     fun today(): LocalDate = LocalDate.now()
     fun dateOf(t: Long): LocalDate = Instant.ofEpochMilli(t).atZone(ZoneId.systemDefault()).toLocalDate()
 
-    /** مواعيد صلاة معيّنة من أمس إلى بعد غد، مرتبة. */
+    /** Times for a given prayer from yesterday to the day after tomorrow, sorted. */
     fun occurrences(s: AppSettings, p: Prayer, from: LocalDate = today()): List<Long> =
         (-1L..2L).map { day(s, from.plusDays(it)).timeOf(p) }.sorted()
 
     data class Next(val prayer: Prayer, val time: Long, val prev: Long) {
-        /** نسبة ما مضى من الوقت بين الصلاة السابقة والقادمة. */
+        /** Fraction of time elapsed between the previous and next prayer. */
         fun progress(now: Long) = ((now - prev).toFloat() / (time - prev)).coerceIn(0f, 1f)
     }
 
@@ -78,14 +78,14 @@ object PrayerCalc {
         return Next(list[i].first, list[i].second, list[i - 1].second)
     }
 
-    /** عدد صلوات اليوم التي دخل وقتها. */
+    /** Number of today's prayers whose time has started. */
     fun passedToday(s: AppSettings, now: Long = System.currentTimeMillis()): Int =
         day(s, dateOf(now)).times.values.count { it <= now }
 
-    // ---------- القبلة ----------
+    // ---------- Qibla ----------
     fun qibla(lat: Double, lon: Double): Double = Qibla(Coordinates(lat, lon)).direction
 
-    /** المسافة إلى الكعبة بالكيلومتر. */
+    /** Distance to the Kaaba in kilometers. */
     fun distanceToMakkah(lat: Double, lon: Double): Int {
         val r = 6371.0
         val (la1, lo1, la2, lo2) = listOf(lat, lon, 21.4225, 39.8262).map { Math.toRadians(it) }
@@ -93,7 +93,7 @@ object PrayerCalc {
         return (2 * r * asin(sqrt(a))).roundToInt()
     }
 
-    // ---------- التاريخ الهجري (أم القرى) ----------
+    // ---------- Hijri date (Umm al-Qura) ----------
     data class H(val y: Int, val m: Int, val d: Int)
 
     val hijriMonths = listOf(
@@ -111,17 +111,17 @@ object PrayerCalc {
         return Fmt.ar("${x.d} ${hijriMonths[x.m - 1]} ${x.y}")
     }
 
-    /** "الثلاثاء ٢١ جمادى الآخر ١٤٤٨ هـ" */
+    /** e.g. "Tuesday 21 Jumada al-Akhira 1448 AH" in Arabic */
     fun hijri(date: LocalDate, adjust: Int): String =
         "${Fmt.weekday(date)} ${hijriShort(date, adjust)} هـ"
 
-    /** التاريخ الميلادي الموافق ليوم هجري (مع مراعاة التعديل). */
+    /** The Gregorian date matching a Hijri day (taking the adjustment into account). */
     fun gregOf(y: Int, m: Int, d: Int, adjust: Int): LocalDate =
         LocalDate.from(HijrahChronology.INSTANCE.date(y, m, d)).minusDays(adjust.toLong())
 
     fun monthLength(y: Int, m: Int): Int = HijrahChronology.INSTANCE.date(y, m, 1).lengthOfMonth()
 
-    // ---------- المناسبات ----------
+    // ---------- Occasions ----------
     data class Event(val name: String, val h: H, val date: LocalDate)
 
     private val eventDefs = listOf(
@@ -149,10 +149,10 @@ object PrayerCalc {
         }.filter { !it.date.isBefore(today) }.sortedBy { it.date }.take(count)
     }
 
-    // ---------- رمضان ----------
+    // ---------- Ramadan ----------
     fun isRamadan(date: LocalDate, adjust: Int) = h(date, adjust).m == 9
 
-    /** أول يوم في رمضان الحالي، أو القادم. */
+    /** First day of the current Ramadan, or the next one. */
     fun ramadanStart(today: LocalDate, adjust: Int): LocalDate {
         val x = h(today, adjust)
         val y = if (x.m <= 9) x.y else x.y + 1

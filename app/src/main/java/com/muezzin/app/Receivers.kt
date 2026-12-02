@@ -59,7 +59,7 @@ class AlarmReceiver : BroadcastReceiver() {
         val kind = intent.getIntExtra(Scheduler.EXTRA_KIND, Scheduler.KIND_PRAYER)
         if (kind == Scheduler.KIND_PRAYER || kind == Scheduler.KIND_REMINDER) Health.recordFired(ctx)
 
-        // لو الساعة اتغيّرت والمنبّه وصل بعد موعده أو قبله بكثير، لا نشغّل أذاناً أو تذكيراً بأثر رجعي
+        // If the clock changed and the alarm arrives long after or before its time, don't play an adhan or reminder retroactively
         val at = intent.getLongExtra(Scheduler.EXTRA_AT, 0L)
         val stale = at > 0 && kotlin.math.abs(System.currentTimeMillis() - at) > Scheduler.MAX_OFF_MS
 
@@ -95,7 +95,7 @@ class AlarmReceiver : BroadcastReceiver() {
     }
 }
 
-/** إعادة الجدولة بعد إعادة التشغيل أو تغيير الوقت/المنطقة الزمنية أو تحديث التطبيق. */
+/** Reschedules after a reboot, a time/timezone change, or an app update. */
 class BootReceiver : BroadcastReceiver() {
     override fun onReceive(ctx: Context, intent: Intent) {
         Health.onReset(ctx)

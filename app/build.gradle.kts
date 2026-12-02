@@ -16,7 +16,7 @@ android {
         versionName = "1.0." + (System.getenv("GITHUB_RUN_NUMBER") ?: "0")
     }
 
-    // التوقيع بمفتاح ثابت يأتي من GitHub Secrets (متغيرات بيئة)؛ بدونها يُوقَّع بمفتاح debug.
+    // Signing uses a fixed key from GitHub Secrets (environment variables); without them the build is signed with the debug key.
     val ksPath = System.getenv("KEYSTORE_PATH")
     signingConfigs {
         if (ksPath != null) {

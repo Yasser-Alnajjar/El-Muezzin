@@ -58,7 +58,7 @@ fun RamadanScreen(s: AppSettings, store: Store, back: () -> Unit) {
             Text("مواعيد اليوم، لمن يصوم تطوعاً.", fontSize = 12.sp, color = P.muted, modifier = Modifier.padding(top = 6.dp))
         }
 
-        // عدّاد للإفطار، أو للإمساك بعد المغرب
+        // Countdown to iftar, or to imsak after Maghrib
         val iftar = day.times.getValue(Prayer.MAGHRIB)
         val (label, target, from) = if (now < iftar && now >= day.imsak) Triple("متبقي على الإفطار", iftar, day.imsak)
         else {

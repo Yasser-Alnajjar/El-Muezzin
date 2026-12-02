@@ -40,7 +40,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-// ---------------- الصفحة الرئيسية للإعدادات ----------------
+// ---------------- Main settings page ----------------
 
 @Composable
 fun SettingsHub(s: AppSettings, open: (Page) -> Unit) {
@@ -92,7 +92,7 @@ fun SettingsHub(s: AppSettings, open: (Page) -> Unit) {
     }
 }
 
-// ---------------- الموقع والحساب ----------------
+// ---------------- Location and calculation ----------------
 
 @Composable
 fun LocationPage(s: AppSettings, store: Store, back: () -> Unit) {
@@ -175,7 +175,7 @@ fun LocationPage(s: AppSettings, store: Store, back: () -> Unit) {
     }
 }
 
-// ---------------- الأذان والتنبيهات ----------------
+// ---------------- Adhan and alerts ----------------
 
 @Composable
 fun AdhanPage(s: AppSettings, store: Store, back: () -> Unit, open: (Page) -> Unit) {
@@ -196,7 +196,7 @@ fun AdhanPage(s: AppSettings, store: Store, back: () -> Unit, open: (Page) -> Un
                 scope.launch { store.set(Store.K.fadeIn, it) }
             }
         }
-        // زر "صامت ٣٠ دقيقة" في الإشعار يحتاج صلاحية عدم الإزعاج، نتابع حالتها كل ثانية
+        // The "Silent for 30 minutes" notification button needs Do Not Disturb access; we track its state every second
         var tick by remember { mutableIntStateOf(0) }
         LaunchedEffect(Unit) { while (true) { kotlinx.coroutines.delay(1000); tick++ } }
         val quietOk = remember(tick) { com.muezzin.app.Quiet.granted(ctx) }
@@ -254,7 +254,7 @@ fun AdhanPage(s: AppSettings, store: Store, back: () -> Unit, open: (Page) -> Un
     }
 }
 
-// ---------------- مكتبة الأصوات ----------------
+// ---------------- Sound library ----------------
 
 @Composable
 fun AudioPage(s: AppSettings, store: Store, back: () -> Unit) {
@@ -343,7 +343,7 @@ private fun SoundCard(snd: SoundItem, sub: String, previewer: Previewer, onDelet
     }
 }
 
-// ---------------- التذكيرات ----------------
+// ---------------- Reminders ----------------
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -411,13 +411,13 @@ fun RemindersPage(s: AppSettings, store: Store, back: () -> Unit, open: (Page) -
     }
 }
 
-// ---------------- المظهر والإشعار الثابت ----------------
+// ---------------- Appearance and pinned notification ----------------
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AppearancePage(s: AppSettings, store: Store, back: () -> Unit) {
     val scope = rememberCoroutineScope()
-    var pick by remember { mutableStateOf(-1) } // 0 = بداية الداكن، 1 = نهايته
+    var pick by remember { mutableStateOf(-1) } // 0 = start of dark, 1 = its end
     val now = rememberNow()
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         PageHeader("المظهر والإشعار الثابت", onBack = back)
@@ -585,9 +585,9 @@ private fun BarPreview(s: AppSettings, now: Long) {
     }
 }
 
-// ---------------- أدوات مشتركة ----------------
+// ---------------- Shared helpers ----------------
 
-/** معاينة الصوت قبل اختياره. */
+/** Preview the sound before choosing it. */
 class Previewer(private val ctx: Context) {
     var playing by mutableStateOf<String?>(null)
         private set
@@ -649,8 +649,8 @@ fun PickerDialog(
 }
 
 /**
- * اختيار المكان على خطوتين: المحافظة ثم المركز/الحي، مع بحث في كل المراكز.
- * المراكز تأخذ إحداثيات عاصمة المحافظة.
+ * Choosing a place in two steps: governorate, then district/neighbourhood, with search across all districts.
+ * Districts use the governorate capital's coordinates.
  */
 @Composable
 fun CityPickerDialog(current: String, onPick: (String, Double, Double) -> Unit, onDismiss: () -> Unit) {
@@ -665,7 +665,7 @@ fun CityPickerDialog(current: String, onPick: (String, Double, Double) -> Unit, 
     val q = query.trim()
     val rows: List<Row> = when {
         q.isNotEmpty() -> {
-            // المحافظة أولاً لو تطابقت، ثم الأعلى درجة؛ بحث بالعربي أو الإنجليزي وبجزء من الكلمة
+            // The governorate first if it matches, then highest score; search in Arabic or English, with a partial word
             val found = mutableListOf<Pair<Int, Row>>()
             egypt.forEach { g ->
                 Cities.score(q, g.name, g.en).takeIf { it > 0 }?.let {

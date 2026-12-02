@@ -47,7 +47,7 @@ fun CalendarScreen(s: AppSettings, open: (Page) -> Unit) {
     }
     val (first, len, events) = month
     val last = first.plusDays(len - 1L)
-    val lead = (first.dayOfWeek.value + 1) % 7 // السبت أول الأسبوع
+    val lead = (first.dayOfWeek.value + 1) % 7 // Saturday is the first day of the week
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp)) {
         Row(Modifier.fillMaxWidth().heightIn(min = 40.dp), verticalAlignment = Alignment.CenterVertically) {

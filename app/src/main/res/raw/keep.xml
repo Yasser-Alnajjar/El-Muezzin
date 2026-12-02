@@ -1,4 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- الصوت بيتنادى بالاسم من مسار URI في القناة، فمفيش R.raw بيشاور عليه والـ shrinker كان هيمسحه في الـ release. -->
+<!-- The sound is referenced by name through a URI in the channel, so nothing points at R.raw and the shrinker would strip it in release. -->
 <resources xmlns:tools="http://schemas.android.com/tools"
     tools:keep="@raw/reminder_soon" />

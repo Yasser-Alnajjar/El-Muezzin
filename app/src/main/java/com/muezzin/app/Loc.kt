@@ -7,7 +7,7 @@ import android.location.LocationManager
 import androidx.core.content.ContextCompat
 import androidx.core.location.LocationManagerCompat
 
-/** تحديد الموقع عبر مدير الموقع في النظام (GPS) بدون خدمات جوجل أو إنترنت. */
+/** Gets the location through the system location manager (GPS), without Google services or internet. */
 object Loc {
     @SuppressLint("MissingPermission")
     fun fetch(ctx: Context, onResult: (Location?) -> Unit) {

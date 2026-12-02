@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>تحميل المؤذن</title>
+  <meta name="description" content="تطبيق المؤذن لمواقيت الصلاة والأذان والقبلة والأذكار، بدون إنترنت وبدون إعلانات.">
+  <meta name="theme-color" content="#0A0F2E">
+  <link rel="icon" type="image/svg+xml" href="assets/icon.svg">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="sky" aria-hidden="true"><i></i></div>
+  <main class="wrap">
+    <header class="hero">
+      <img class="logo" src="assets/icon.svg" alt="شعار المؤذن" width="96" height="96">
+      <h1>المؤذن</h1>
+      <p class="tagline">مواقيت الصلاة والأذان والقبلة والأذكار، بدون إنترنت وبدون إعلانات.</p>
+    </header>
+
+    <section class="card download" aria-live="polite">
+      <div id="state-loading" class="state">
+        <span class="spinner" aria-hidden="true"></span>
+        <p>جارٍ تجهيز رابط التحميل…</p>
+      </div>
+
+      <div id="state-error" class="state" hidden>
+        <p class="msg error">تعذّر الاتصال بالخادم. تحقق من الإنترنت وحاول مرة أخرى.</p>
+        <button id="retry" class="btn ghost" type="button">إعادة المحاولة</button>
+      </div>
+
+      <div id="state-missing" class="state" hidden>
+        <p class="msg">التحميل غير متاح حاليًا. يرجى المحاولة لاحقًا.</p>
+      </div>
+
+      <div id="state-ready" class="state" hidden>
+        <a id="download" class="btn primary" href="#" rel="noopener">تحميل التطبيق (APK)</a>
+        <p id="meta" class="meta"></p>
+      </div>
+
+      <p class="note">
+        قد يطلب أندرويد السماح بـ«تثبيت التطبيقات من مصادر خارجية» للمتصفح الذي حمّلت منه الملف.
+        فعّل الإذن ثم أكمل التثبيت.
+      </p>
+    </section>
+
+    <section class="shots" aria-label="لقطات من التطبيق">
+      <img src="assets/screen1.png" alt="شاشة المواقيت" loading="lazy">
+      <img src="assets/screen2.png" alt="شاشة القبلة" loading="lazy">
+      <img src="assets/screen3.png" alt="شاشة الأذكار" loading="lazy">
+    </section>
+
+    <section class="card info">
+      <ul>
+        <li>أذان لكل صلاة بأصوات مؤذنين مختلفين</li>
+        <li>بوصلة القبلة والتقويم الهجري</li>
+        <li>أذكار بعدّاد يومي ووضع رمضان</li>
+        <li>يعمل بالكامل أوفلاين، بلا حسابات ولا تتبّع</li>
+      </ul>
+    </section>
+
+    <footer>المؤذن · أندرويد</footer>
+  </main>
+
+  <script src="config.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

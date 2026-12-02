@@ -1,6 +1,6 @@
 package com.muezzin.app
 
-/** ذكر واحد: العنوان اختياري، والعدد المطلوب، وفضله أو ملاحظته إن وُجدت. */
+/** A single zikr: optional title, the required count, and its virtue or note if any. */
 data class Dhikr(val title: String?, val text: String, val count: Int, val note: String?)
 
 data class AzkarCat(val id: String, val name: String, val sub: String, val items: List<Dhikr>)

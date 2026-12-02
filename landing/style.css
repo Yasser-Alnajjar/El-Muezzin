@@ -1,0 +1,271 @@
+:root {
+  --bg: #0A0F2E;
+  --card: #131A4A;
+  --line: #283070;
+  --text: #EEF0FF;
+  --muted: #9AA3D6;
+  --accent: #F2C969;
+  --on: #1B1500;
+  --danger: #F07A8A;
+}
+
+* { box-sizing: border-box; }
+
+html { -webkit-text-size-adjust: 100%; }
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  background:
+    radial-gradient(900px 420px at 50% -120px, #1B2468 0%, transparent 70%),
+    var(--bg);
+  color: var(--text);
+  font-family: "Segoe UI", Tahoma, "Noto Naskh Arabic", "Noto Sans Arabic", system-ui, sans-serif;
+  line-height: 1.7;
+}
+
+.wrap {
+  max-width: 520px;
+  margin: 0 auto;
+  padding: 40px 16px 32px;
+  display: grid;
+  gap: 20px;
+}
+
+.hero { text-align: center; }
+.logo {
+  border-radius: 24px;
+  box-shadow: 0 8px 32px rgba(0, 0, 0, .45);
+}
+h1 { margin: 12px 0 4px; font-size: 2rem; color: var(--accent); }
+.tagline { margin: 0; color: var(--muted); }
+
+.card {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  padding: 20px;
+}
+
+.state { text-align: center; display: grid; gap: 12px; justify-items: center; }
+.state[hidden] { display: none; }
+.state p { margin: 0; }
+
+.btn {
+  display: block;
+  width: 100%;
+  padding: 16px 20px;
+  border-radius: 14px;
+  font: inherit;
+  font-size: 1.15rem;
+  font-weight: 700;
+  text-align: center;
+  text-decoration: none;
+  cursor: pointer;
+  border: 0;
+}
+.btn.primary {
+  background: var(--accent);
+  color: var(--on);
+  box-shadow: 0 6px 20px rgba(242, 201, 105, .28);
+}
+.btn.primary:hover { filter: brightness(1.06); }
+.btn.ghost {
+  width: auto;
+  background: transparent;
+  color: var(--accent);
+  border: 1px solid var(--accent);
+  font-size: 1rem;
+  padding: 10px 22px;
+}
+.btn:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+
+.meta { color: var(--muted); font-size: .95rem; }
+.msg.error { color: var(--danger); }
+
+.note {
+  margin: 16px 0 0;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: .9rem;
+}
+
+.spinner {
+  width: 28px; height: 28px;
+  border: 3px solid var(--line);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: spin .9s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .spinner { animation-duration: 3s; } }
+
+.shots {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+}
+.shots img {
+  width: 100%;
+  height: auto;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+}
+
+.info ul { margin: 0; padding: 0 20px 0 0; display: grid; gap: 6px; }
+.info li::marker { color: var(--accent); }
+
+footer { text-align: center; color: var(--muted); font-size: .85rem; }
+
+/* Night sky: stars and a soft moon glow (decorative only) */
+.sky { position: fixed; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; }
+.sky::before, .sky::after, .sky i {
+  content: "";
+  position: absolute;
+  top: 0; left: 0;
+  border-radius: 50%;
+  background: transparent;
+}
+.sky::before {
+  width: 2px; height: 2px;
+  box-shadow:
+    41vw 19vh 0 0 #FFF3CF,
+    83vw 6vh 0 0 #F2C969,
+    68vw 12vh 0 0 #FFF3CF,
+    74vw 7vh 0 0 #EEF0FF,
+    27vw 4vh 0 0 #F2C969,
+    55vw 53vh 0 0 #F2C969,
+    30vw 11vh 0 0 #EEF0FF,
+    54vw 7vh 0 0 #EEF0FF,
+    15vw 28vh 0 0 #EEF0FF,
+    80vw 74vh 0 0 #F2C969,
+    73vw 74vh 0 0 #FFF3CF,
+    6vw 28vh 0 0 #F2C969,
+    71vw 17vh 0 0 #FFF3CF,
+    53vw 18vh 0 0 #EEF0FF,
+    15vw 73vh 0 0 #FFF3CF,
+    71vw 87vh 0 0 #F2C969,
+    13vw 74vh 0 0 #EEF0FF,
+    81vw 24vh 0 0 #FFF3CF,
+    12vw 70vh 0 0 #EEF0FF,
+    8vw 72vh 0 0 #F2C969,
+    79vw 26vh 0 0 #FFF3CF,
+    87vw 68vh 0 0 #FFF3CF,
+    99vw 40vh 0 0 #FFF3CF,
+    74vw 58vh 0 0 #FFF3CF,
+    38vw 31vh 0 0 #F2C969,
+    89vw 99vh 0 0 #F2C969,
+    10vw 73vh 0 0 #FFF3CF,
+    67vw 63vh 0 0 #FFF3CF,
+    93vw 57vh 0 0 #FFF3CF,
+    77vw 9vh 0 0 #F2C969,
+    65vw 53vh 0 0 #F2C969,
+    96vw 43vh 0 0 #F2C969,
+    62vw 53vh 0 0 #F2C969,
+    85vw 9vh 0 0 #EEF0FF,
+    73vw 40vh 0 0 #FFF3CF,
+    88vw 44vh 0 0 #EEF0FF,
+    63vw 74vh 0 0 #FFF3CF,
+    8vw 11vh 0 0 #FFF3CF,
+    60vw 89vh 0 0 #EEF0FF,
+    8vw 7vh 0 0 #EEF0FF,
+    89vw 39vh 0 0 #EEF0FF,
+    73vw 87vh 0 0 #FFF3CF,
+    36vw 91vh 0 0 #FFF3CF,
+    85vw 44vh 0 0 #F2C969,
+    59vw 45vh 0 0 #F2C969,
+    78vw 14vh 0 0 #FFF3CF,
+    7vw 27vh 0 0 #FFF3CF,
+    16vw 94vh 0 0 #F2C969,
+    50vw 50vh 0 0 #FFF3CF,
+    10vw 21vh 0 0 #FFF3CF,
+    51vw 70vh 0 0 #FFF3CF,
+    17vw 55vh 0 0 #EEF0FF,
+    35vw 90vh 0 0 #FFF3CF,
+    45vw 87vh 0 0 #FFF3CF,
+    29vw 19vh 0 0 #F2C969,
+    22vw 19vh 0 0 #F2C969,
+    84vw 29vh 0 0 #F2C969,
+    62vw 75vh 0 0 #F2C969,
+    33vw 36vh 0 0 #F2C969,
+    18vw 53vh 0 0 #EEF0FF,
+    47vw 78vh 0 0 #EEF0FF,
+    40vw 16vh 0 0 #EEF0FF,
+    65vw 79vh 0 0 #EEF0FF,
+    86vw 94vh 0 0 #F2C969,
+    58vw 99vh 0 0 #EEF0FF,
+    71vw 50vh 0 0 #FFF3CF,
+    51vw 50vh 0 0 #F2C969,
+    61vw 81vh 0 0 #FFF3CF,
+    7vw 24vh 0 0 #F2C969,
+    26vw 56vh 0 0 #F2C969;
+  animation: twinkle 5s ease-in-out infinite;
+}
+.sky::after {
+  width: 3px; height: 3px;
+  box-shadow:
+    14vw 43vh 0 0 #EEF0FF,
+    6vw 13vh 0 0 #F2C969,
+    72vw 19vh 0 0 #EEF0FF,
+    12vw 46vh 0 0 #EEF0FF,
+    3vw 9vh 0 0 #F2C969,
+    78vw 48vh 0 0 #F2C969,
+    81vw 32vh 0 0 #FFF3CF,
+    77vw 46vh 0 0 #FFF3CF,
+    15vw 14vh 0 0 #FFF3CF,
+    59vw 61vh 0 0 #FFF3CF,
+    39vw 10vh 0 0 #F2C969,
+    13vw 95vh 0 0 #FFF3CF,
+    94vw 33vh 0 0 #FFF3CF,
+    88vw 20vh 0 0 #EEF0FF,
+    2vw 26vh 0 0 #EEF0FF,
+    46vw 18vh 0 0 #EEF0FF,
+    69vw 3vh 0 0 #EEF0FF,
+    38vw 82vh 0 0 #F2C969,
+    89vw 33vh 0 0 #EEF0FF,
+    46vw 21vh 0 0 #FFF3CF,
+    98vw 28vh 0 0 #EEF0FF,
+    69vw 99vh 0 0 #EEF0FF;
+  animation: twinkle 7s ease-in-out -2s infinite;
+}
+.sky i {
+  width: 2px; height: 2px;
+  box-shadow:
+    42vw 81vh 0 0 #F2C969,
+    78vw 100vh 0 0 #F2C969,
+    30vw 51vh 0 0 #EEF0FF,
+    29vw 25vh 0 0 #EEF0FF,
+    63vw 45vh 0 0 #EEF0FF,
+    3vw 3vh 0 0 #FFF3CF,
+    60vw 33vh 0 0 #F2C969,
+    88vw 77vh 0 0 #FFF3CF,
+    57vw 92vh 0 0 #FFF3CF,
+    46vw 10vh 0 0 #F2C969,
+    13vw 29vh 0 0 #FFF3CF,
+    25vw 43vh 0 0 #F2C969,
+    61vw 79vh 0 0 #EEF0FF,
+    0vw 61vh 0 0 #EEF0FF,
+    44vw 82vh 0 0 #F2C969,
+    84vw 15vh 0 0 #FFF3CF,
+    100vw 91vh 0 0 #F2C969,
+    61vw 22vh 0 0 #FFF3CF,
+    81vw 42vh 0 0 #F2C969,
+    92vw 50vh 0 0 #FFF3CF,
+    51vw 95vh 0 0 #F2C969,
+    92vw 20vh 0 0 #F2C969,
+    16vw 3vh 0 0 #F2C969,
+    75vw 59vh 0 0 #EEF0FF,
+    18vw 78vh 0 0 #EEF0FF,
+    60vw 84vh 0 0 #FFF3CF,
+    19vw 70vh 0 0 #EEF0FF,
+    16vw 2vh 0 0 #F2C969,
+    92vw 83vh 0 0 #F2C969,
+    67vw 95vh 0 0 #F2C969;
+  animation: twinkle 4s ease-in-out -1s infinite;
+}
+@keyframes twinkle { 0%, 100% { opacity: .35; } 50% { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .sky::before, .sky::after, .sky i { animation: none; opacity: .8; } }
+
+.hero .logo { box-shadow: 0 0 0 1px var(--line), 0 0 48px rgba(242, 201, 105, .25), 0 8px 32px rgba(0, 0, 0, .45); }
+.card { background: rgba(19, 26, 74, .82); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }

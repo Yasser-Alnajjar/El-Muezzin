@@ -30,7 +30,7 @@ import com.muezzin.app.Store
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 
-/** سجل آخر ١٤ يوماً: الصلوات التي صُلّيت والأذكار التي اكتملت. */
+/** Log of the last 14 days: prayers performed and azkar completed. */
 @Composable
 fun LogView(store: Store, today: LocalDate, s: AppSettings) {
     val now = rememberNow()
@@ -39,7 +39,7 @@ fun LogView(store: Store, today: LocalDate, s: AppSettings) {
     val azkar by store.azkarLog.collectAsState(initial = emptyMap())
     val fard = Prayer.values().filter { it.fard }
     val week = (0L..6L).map { today.minusDays(it) }
-    // تسجيلات الأيام القادمة (لو الساعة اتغيّرت) لا تُحتسب
+    // Entries for future days (if the clock changed) are not counted
     val weekPrayed = week.sumOf { d -> if (d.isAfter(today)) 0 else prayers[d]?.count { it.fard } ?: 0 }
     val weekAzkar = week.sumOf { d -> azkar[d]?.values?.sum() ?: 0 }
 
@@ -64,7 +64,7 @@ fun LogView(store: Store, today: LocalDate, s: AppSettings) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     fard.forEach { p ->
                         val on = p in prayed
-                        // صلاة اليوم لا تُسجَّل قبل دخول وقتها
+                        // Today's prayer can't be logged before its time starts
                         val open = d.isBefore(today) || PrayerCalc.day(s, d).timeOf(p) <= now
                         Column(
                             Modifier.clip(RoundedCornerShape(12.dp))

@@ -8,8 +8,8 @@ import android.content.Intent
 import android.media.AudioManager
 
 /**
- * كتم الموبايل لمدة محدودة (للمسجد). يحتاج صلاحية "عدم الإزعاج" مرة واحدة.
- * نحفظ وضع الرنين السابق ونرجعه بعد المدة، أو عند الضغط على "إلغاء الصمت"، أو عند إعادة التشغيل.
+ * Silences the phone for a limited time (for the mosque). Needs the "Do Not Disturb" permission once.
+ * We save the previous ringer mode and restore it after the duration, when "Cancel silence" is pressed, or after a reboot.
  */
 object Quiet {
     const val MINUTES = 30
@@ -25,13 +25,13 @@ object Quiet {
         PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
     )
 
-    /** يكتم الموبايل ٣٠ دقيقة. يرجع false لو الصلاحية غير ممنوحة. */
+    /** Silences the phone for 30 minutes. Returns false if the permission is not granted. */
     fun start(ctx: Context): Boolean {
         if (!granted(ctx)) return false
         val audio = ctx.getSystemService(AudioManager::class.java)
         val p = prefs(ctx)
         val now = System.currentTimeMillis()
-        // لو كان الكتم شغّالاً بالفعل نبقي على الوضع الأصلي المحفوظ
+        // If silence is already active, keep the originally saved mode
         val nm = ctx.getSystemService(NotificationManager::class.java)
         if (p.getLong("until", 0) <= now) p.edit()
             .putInt("prev", audio.ringerMode)
@@ -44,7 +44,7 @@ object Quiet {
         return true
     }
 
-    /** يرجّع وضع الرنين السابق ويلغي الإشعار والمنبّه. */
+    /** Restores the previous ringer mode and cancels the notification and alarm. */
     fun restore(ctx: Context) {
         val p = prefs(ctx)
         if (p.getLong("until", 0) == 0L) return
@@ -53,9 +53,9 @@ object Quiet {
         if (granted(ctx)) {
             val prev = p.getInt("prev", AudioManager.RINGER_MODE_NORMAL)
             val prevFilter = p.getInt("prevFilter", NotificationManager.INTERRUPTION_FILTER_ALL)
-            // بعض الأجهزة تشغّل "عدم الإزعاج" مع الصامت، فلازم نرجّعه هو كمان وإلا يفضل الصوت مقفول
+            // Some devices turn on "Do Not Disturb" along with silent, so restore that too or the sound stays off
             val filterChanged = nm.currentInterruptionFilter != prevFilter
-            // لا نغيّر شيئاً لو المستخدم غيّر الوضع بنفسه أثناء الكتم
+            // Change nothing if the user changed the mode themselves during silence
             if (audio.ringerMode == AudioManager.RINGER_MODE_SILENT || filterChanged) {
                 repeat(3) { i ->
                     runCatching {
@@ -72,13 +72,13 @@ object Quiet {
         nm.cancel(ID_QUIET)
     }
 
-    /** شبكة أمان: لو انتهت المدة ولم يصل المنبّه لأي سبب نرجّع الصوت. */
+    /** Safety net: if the duration ended and the alarm never fired for any reason, restore the sound. */
     fun restoreIfExpired(ctx: Context) {
         val until = prefs(ctx).getLong("until", 0)
         if (until != 0L && until <= System.currentTimeMillis()) restore(ctx)
     }
 
-    /** بعد إعادة التشغيل: نكمل المدة المتبقية أو نرجّع الصوت لو انتهت. */
+    /** After a reboot: continue the remaining duration, or restore the sound if it has ended. */
     fun onBoot(ctx: Context) {
         val until = prefs(ctx).getLong("until", 0)
         if (until == 0L) return

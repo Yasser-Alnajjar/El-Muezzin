@@ -38,7 +38,7 @@ private fun iconFor(id: String): ImageVector = when (id) {
     else -> Icons.Filled.VolumeUp
 }
 
-/** الشاشة الأولى: اختيار مجموعة الأذكار. */
+/** First screen: choose an azkar group. */
 @Composable
 fun AzkarHome(store: Store, onOpen: (String) -> Unit) {
     val counts by store.azkarCounts.collectAsState(initial = emptyMap())
@@ -63,7 +63,7 @@ fun AzkarHome(store: Store, onOpen: (String) -> Unit) {
     }
 }
 
-/** شاشة القراءة: ذكر واحد في كل مرة، والضغط يعدّ وينتقل للتالي عند اكتماله. */
+/** Reading screen: one zikr at a time; tapping counts and moves on to the next when complete. */
 @Composable
 fun AzkarReader(catId: String, store: Store, appScale: Float, back: () -> Unit) {
     val cat = remember(catId) { Azkar.byId(catId) }
@@ -77,7 +77,7 @@ fun AzkarReader(catId: String, store: Store, appScale: Float, back: () -> Unit) 
     var finished by rememberSaveable(catId) { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
 
-    // أول مرة تصل فيها القيم المحفوظة: نعبّي العدّ ونبدأ من أول ذكر لم يكتمل
+    // First time the saved values arrive: fill in the counts and start from the first incomplete zikr
     LaunchedEffect(saved, seeded) {
         val m = saved ?: return@LaunchedEffect
         if (seeded) return@LaunchedEffect
@@ -223,7 +223,7 @@ fun AzkarReader(catId: String, store: Store, appScale: Float, back: () -> Unit) 
     }
 }
 
-/** زر جانبي صغير في شريط القراءة السفلي. */
+/** Small side button in the bottom reading bar. */
 @Composable
 private fun DockButton(text: String, enabled: Boolean, onClick: () -> Unit) {
     Box(
@@ -235,7 +235,7 @@ private fun DockButton(text: String, enabled: Boolean, onClick: () -> Unit) {
     }
 }
 
-/** زر تكبير/تصغير خط الذكر في رأس شاشة القراءة. */
+/** Button to enlarge/shrink the zikr font in the reading screen header. */
 @Composable
 private fun SizeButton(text: String, desc: String, enabled: Boolean, onClick: () -> Unit) {
     Box(

@@ -17,17 +17,17 @@ import android.provider.Settings
 import androidx.core.app.NotificationManagerCompat
 
 /**
- * فحص صحة التطبيق: التطبيق بيتأكد بنفسه من كل اللي بيأثر على وصول الأذان في موعده،
- * من غير ما المستخدم يأكّد حاجة. أهم دليل هو "المنبّه الفايت": بنحفظ موعد أقرب منبّه جدولناه،
- * ولو عدّى وقته ومفيش منبّه اشتغل فعلاً يبقى النظام (أو الشركة المصنّعة) بيمنع التطبيق في الخلفية.
+ * App health check: the app verifies by itself everything that affects the adhan arriving on time,
+ * without the user confirming anything. The strongest signal is the "missed alarm": we save the time of the nearest alarm we scheduled,
+ * and if its time passed and no alarm actually fired, then the system (or the manufacturer) is blocking the app in the background.
  */
 object Health {
     private fun p(ctx: Context) = ctx.getSharedPreferences("health", Context.MODE_PRIVATE)
     private const val GRACE_MS = 3 * 60_000L
 
-    // ---------- المراقبة الفعلية للمنبّهات ----------
+    // ---------- Actual alarm monitoring ----------
 
-    /** بيتنادى قبل إعادة الجدولة: لو المنبّه المقرّر عدّى وقته ومحدش استقبله نسجّل إنه فات. */
+    /** Called before rescheduling: if the scheduled alarm's time passed and nobody received it, we record it as missed. */
     fun checkMissed(ctx: Context) {
         val sp = p(ctx)
         val next = sp.getLong("next_at", 0L)
@@ -39,7 +39,7 @@ object Health {
 
     fun recordNext(ctx: Context, at: Long) { p(ctx).edit().putLong("next_at", at).apply() }
 
-    /** منبّه صلاة أو تذكير وصل فعلاً: التطبيق بيصحى في الخلفية، فنمسح أي إنذار قديم. */
+    /** A prayer or reminder alarm actually arrived: the app wakes in the background, so we clear any old warning. */
     fun recordFired(ctx: Context) {
         val now = System.currentTimeMillis()
         val e = p(ctx).edit().putLong("last_fired", now)
@@ -47,12 +47,12 @@ object Health {
         e.apply()
     }
 
-    /** بعد الإقلاع أو تغيير الوقت أو تحديث التطبيق: النظام نفسه بيمسح المنبّهات، فده مش دليل على مشكلة. */
+    /** After boot, a time change, or an app update: the system itself clears alarms, so this is not evidence of a problem. */
     fun onReset(ctx: Context) { p(ctx).edit().remove("next_at").apply() }
 
     fun missedAt(ctx: Context) = p(ctx).getLong("missed_at", 0L)
 
-    // ---------- حالة النظام ----------
+    // ---------- System state ----------
 
     class Status(
         val notifOn: Boolean,
@@ -67,7 +67,7 @@ object Health {
         val ringerNormal: Boolean,
         val quiet: Boolean
     ) {
-        /** النظام بيقيّد التطبيق في الخلفية (إعدادات البطارية أو الشركة المصنّعة أو منبّه فات فعلاً). */
+        /** The system restricts the app in the background (battery settings, the manufacturer, or an alarm that was really missed). */
         val restricted get() = bgRestricted || standbyRestricted || missed || autostartOff
         val volumeOk get() = volumePct > 0
     }
@@ -97,7 +97,7 @@ object Health {
         )
     }
 
-    /** الحاجات اللي بتمنع الأذان أو التذكير يشتغلوا فعلاً (مش مجرد تحسينات). بتظهر في التنبيه العام. */
+    /** Things that actually prevent the adhan or reminder from working (not just improvements). Shown in the global banner. */
     fun blocking(ctx: Context): List<String> {
         val s = status(ctx)
         return buildList {
@@ -111,11 +111,11 @@ object Health {
     }
 }
 
-/** الشركات اللي بتقفل التطبيقات في الخلفية بشكل أشد من أندرويد العادي، وأماكن إعداداتها. */
+/** Manufacturers that kill background apps more aggressively than stock Android, and where their settings live. */
 object Oem {
     private val m = Build.MANUFACTURER.lowercase()
 
-    /** اسم الشركة بالعربي لو معروفة بتقفل التطبيقات، وإلا null. */
+    /** The manufacturer's name in Arabic if it is known to kill apps, otherwise null. */
     val label: String? = when {
         m.contains("xiaomi") || m.contains("redmi") || m.contains("poco") -> "شاومي"
         m.contains("oppo") || m.contains("realme") || m.contains("oneplus") -> "أوبو أو ريلمي"
@@ -127,8 +127,8 @@ object Oem {
     }
 
     /**
-     * شاومي بس بتسمح بقراءة حالة "التشغيل التلقائي" برمجياً (AppOps رقم ١٠٠٠٨).
-     * true مسموح، false مقفول، null مش معروف (جهاز تاني أو إصدار مختلف).
+     * Only Xiaomi allows reading the "autostart" state programmatically (AppOps code 10008).
+     * true = allowed, false = blocked, null = unknown (another device or a different version).
      */
     fun autostartAllowed(ctx: Context): Boolean? {
         if (!(m.contains("xiaomi") || m.contains("redmi") || m.contains("poco"))) return null
@@ -153,7 +153,7 @@ object Oem {
         "com.transsion.phonemaster" to "com.cyin.himgr.autostart.AutoStartActivity"
     )
 
-    /** بيفتح شاشة الشركة لو موجودة على الجهاز، وإلا صفحة إعدادات التطبيق. */
+    /** Opens the manufacturer's screen if it exists on the device, otherwise the app settings page. */
     fun openSettings(ctx: Context) {
         val pm = ctx.packageManager
         val hit = screens.map { Intent().setComponent(ComponentName(it.first, it.second)) }

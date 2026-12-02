@@ -38,8 +38,8 @@ import kotlin.math.PI
 import com.muezzin.app.ColorTheme
 
 /**
- * أنيميشن الافتتاح: هلال يظهر بتوهّج ذهبي ونجوم تلمع حواليه، يتبعه اسم التطبيق،
- * ثم يتلاشى الغطاء ويكشف الشاشة الرئيسية. بياخد حوالي ثانيتين ولكل نمط ألوان التصميم الحالي مشهده الخاص: ليل (هلال ونجوم)، رمل (شمس تطلع من وراء كثبان)، زمرد (نجمة هندسية تترسم).
+ * Opening animation: a crescent appears with a golden glow and twinkling stars around it, followed by the app name,
+ * then the overlay fades out to reveal the home screen. Takes about two seconds, and each color theme has its own scene: night (crescent and stars), sand (a sun rising behind dunes), emerald (a geometric star being drawn).
  */
 @Composable
 fun Intro(theme: ColorTheme, onDone: () -> Unit) {
@@ -49,13 +49,13 @@ fun Intro(theme: ColorTheme, onDone: () -> Unit) {
 @Composable
 private fun IntroContent(theme: ColorTheme, onDone: () -> Unit) {
     val p = P
-    val moon = remember { Animatable(0f) }    // ظهور الهلال
-    val title = remember { Animatable(0f) }   // ظهور الاسم
-    val twinkle = remember { Animatable(0f) } // لمعان النجوم
-    val exit = remember { Animatable(0f) }    // خروج الغطاء
+    val moon = remember { Animatable(0f) }    // Crescent fade-in
+    val title = remember { Animatable(0f) }   // Title fade-in
+    val twinkle = remember { Animatable(0f) } // Star twinkle
+    val exit = remember { Animatable(0f) }    // Overlay exit
 
     LaunchedEffect(Unit) {
-        // كل مرحلة بتبدأ قبل ما اللي قبلها تخلص، فالحركة متصلة
+        // Each phase starts before the previous one ends, so the motion is continuous
         val ease = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)
         kotlinx.coroutines.coroutineScope {
             launch { moon.animateTo(1f, tween(900, easing = ease)) }
@@ -72,11 +72,11 @@ private fun IntroContent(theme: ColorTheme, onDone: () -> Unit) {
         Modifier.fillMaxSize()
             .graphicsLayer { alpha = a; val sc = 1f + exit.value * 0.06f; scaleX = sc; scaleY = sc }
             .background(p.bg)
-            // يمنع اللمس من النفاذ للشاشة اللي تحته
+            // Stops touches from passing through to the screen below
             .pointerInput(Unit) { detectTapGestures { } },
         contentAlignment = Alignment.Center
     ) {
-        // توهّج خلفي ذهبي ناعم
+        // Soft golden background glow
         Box(
             Modifier.fillMaxSize().background(
                 Brush.radialGradient(
@@ -85,7 +85,7 @@ private fun IntroContent(theme: ColorTheme, onDone: () -> Unit) {
                 )
             )
         )
-        // نجوم صغيرة بتلمع بالتتابع
+        // Small stars twinkling in sequence
         if (theme == ColorTheme.NIGHT) Canvas(Modifier.fillMaxSize()) {
             val n = 22
             for (i in 0 until n) {
@@ -127,14 +127,14 @@ private fun IntroContent(theme: ColorTheme, onDone: () -> Unit) {
     }
 }
 
-/** هلال ذهبي: دايرة مطروح منها دايرة مزاحة، ومعاه هالة خفيفة. */
+/** Golden crescent: a circle minus an offset circle, with a light halo. */
 @Composable
 private fun Crescent(modifier: Modifier) {
     val p = P
     Canvas(modifier) {
         val c = Offset(size.width / 2, size.height / 2)
         val r = size.minDimension * 0.28f
-        // هالة
+        // Halo
         drawCircle(
             Brush.radialGradient(listOf(p.accent.copy(alpha = 0.35f), p.accent.copy(alpha = 0f)), c, size.minDimension * 0.5f),
             size.minDimension * 0.5f, c
@@ -148,7 +148,7 @@ private fun Crescent(modifier: Modifier) {
     }
 }
 
-/** نمط الرمل: شمس دافئة تطلع من وراء كثبان، وأشعتها بتدور ببطء. */
+/** Sand theme: a warm sun rising from behind dunes, its rays slowly rotating. */
 @Composable
 private fun SunDunes(modifier: Modifier, t: Float, spin: Float) {
     val p = P
@@ -159,11 +159,11 @@ private fun SunDunes(modifier: Modifier, t: Float, spin: Float) {
         val rise = (1f - t) * h * 0.38f
         val c = Offset(w / 2, horizon - h * 0.16f + rise)
         val r = w * 0.17f
-        // هالة
+        // Halo
         drawCircle(
             Brush.radialGradient(listOf(sun.copy(alpha = 0.40f), sun.copy(alpha = 0f)), c, w * 0.5f), w * 0.5f, c
         )
-        // أشعة
+        // Rays
         val rays = 14
         for (i in 0 until rays) {
             val ang = (i.toFloat() / rays) * 2f * PI.toFloat() + spin * 0.9f
@@ -172,7 +172,7 @@ private fun SunDunes(modifier: Modifier, t: Float, spin: Float) {
             drawLine(sun.copy(alpha = 0.75f * t), a, b, strokeWidth = 3.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round)
         }
         drawCircle(sun, r, c)
-        // كثبان: قطعتين تغطّوا نص الشمس من تحت
+        // Dunes: two pieces covering the lower half of the sun
         fun dune(top: Float, amp: Float, phase: Float, color: androidx.compose.ui.graphics.Color) {
             val path = Path().apply {
                 moveTo(0f, h)
@@ -193,7 +193,7 @@ private fun SunDunes(modifier: Modifier, t: Float, spin: Float) {
 
 private fun cos2(x: Float) = kotlin.math.cos(x)
 
-/** نمط الزمرد: سلويت مسجد (قبة ومئذنتين وهلال) بتدرج ذهبي بيطلع بنعومة، ونوافذه بتنور. */
+/** Emerald theme: a mosque silhouette (dome, two minarets and a crescent) in a golden gradient that rises smoothly, with its windows lighting up. */
 @Composable
 private fun GeometricStar(modifier: Modifier, t: Float, twinkle: Float) {
     val p = P
@@ -205,11 +205,11 @@ private fun GeometricStar(modifier: Modifier, t: Float, twinkle: Float) {
         val gold = p.accent
         val fill = Brush.verticalGradient(listOf(gold, gold.copy(alpha = 0.55f)), base - h * 0.62f, base)
 
-        // توهّج خلف القبة
+        // Glow behind the dome
         val glowC = Offset(cx, base - h * 0.42f)
         drawCircle(Brush.radialGradient(listOf(gold.copy(alpha = 0.28f * t), gold.copy(alpha = 0f)), glowC, w * 0.5f), w * 0.5f, glowC)
 
-        // القبة الرئيسية: نص دايرة فوق رقبة مستطيلة
+        // Main dome: a half circle over a rectangular neck
         val rx = w * 0.21f; val bodyTop = base - h * 0.20f; val domeTop = bodyTop - rx * 1.05f
         val dome = Path().apply {
             moveTo(cx - rx, bodyTop)
@@ -220,7 +220,7 @@ private fun GeometricStar(modifier: Modifier, t: Float, twinkle: Float) {
         drawPath(dome, fill)
         drawRect(fill, Offset(cx - rx * 0.92f, bodyTop), androidx.compose.ui.geometry.Size(rx * 1.84f, base - bodyTop))
 
-        // قبتين صغيرين على الجانبين
+        // Two small domes on the sides
         for (s in listOf(-1f, 1f)) {
             val sx = cx + s * rx * 1.28f; val sr = rx * 0.42f; val st = base - h * 0.11f
             val sd = Path().apply {
@@ -233,7 +233,7 @@ private fun GeometricStar(modifier: Modifier, t: Float, twinkle: Float) {
             drawRect(fill, Offset(sx - sr * 0.9f, st), androidx.compose.ui.geometry.Size(sr * 1.8f, base - st))
         }
 
-        // مئذنتين: عمود وشرفة وطرف مخروطي
+        // Two minarets: shaft, balcony and a conical tip
         for (s in listOf(-1f, 1f)) {
             val mx = cx + s * w * 0.40f; val mw = w * 0.055f
             val top = base - h * 0.62f
@@ -245,7 +245,7 @@ private fun GeometricStar(modifier: Modifier, t: Float, twinkle: Float) {
             drawCircle(gold, mw * 0.28f, Offset(mx, top - h * 0.10f))
         }
 
-        // نوافذ مقوّسة بتنوّر في الآخر
+        // Arched windows that light up at the end
         val win = p.bg
         val lit = gold.copy(alpha = 0.9f * ((t - 0.5f) / 0.5f).coerceIn(0f, 1f))
         for (k in -1..1) {
@@ -259,7 +259,7 @@ private fun GeometricStar(modifier: Modifier, t: Float, twinkle: Float) {
             drawPath(arch, lit)
         }
 
-        // الهلال على القبة: بيظهر آخر حاجة
+        // Crescent on the dome: appears last
         val ct = ((t - 0.65f) / 0.35f).coerceIn(0f, 1f)
         if (ct > 0f) {
             val cr = w * 0.045f * (0.4f + 0.6f * ct)
@@ -270,7 +270,7 @@ private fun GeometricStar(modifier: Modifier, t: Float, twinkle: Float) {
             drawPath(Path.combine(PathOperation.Difference, o, cut), gold.copy(alpha = ct))
         }
 
-        // نجوم صغيرة فوق السلويت
+        // Small stars above the silhouette
         for (i in 0 until 9) {
             val sx = w * ((i * 37 % 100) / 100f); val sy = h * (0.04f + ((i * 53 % 100) / 100f) * 0.32f)
             val tw = (sin(((twinkle * 2f + i * 0.17f) % 1f) * 2f * PI.toFloat()) * 0.5f + 0.5f)

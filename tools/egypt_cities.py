@@ -5,7 +5,7 @@
 """
 import json, re, sys, os
 
-# أسماء إنجليزية إضافية للبحث (التهجئات الشائعة)
+# Extra English names for search (common spellings)
 ALIASES = {
     "Kafr El-Shikh": "Kafr El-Sheikh|Kafr Elsheikh",
     "Menia": "Minya|Minia",

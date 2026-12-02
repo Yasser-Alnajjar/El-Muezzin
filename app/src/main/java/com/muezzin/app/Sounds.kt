@@ -11,13 +11,13 @@ data class SoundItem(val id: String, val name: String, val custom: Boolean)
 
 object Sounds {
     private val exts = listOf("mp3", "ogg", "m4a", "wav")
-    /** الصوت الافتراضي: أذان المنشاوي المدمج. */
+    /** Default sound: the built-in Minshawi adhan. */
     const val DEFAULT = "builtin:اذان_المنشاوي.mp3"
-    /** نغمة تنبيه النظام (احتياطي لو ملف الأذان غير موجود). */
+    /** System notification tone (fallback if the adhan file is missing). */
     const val SYSTEM = "system"
     private const val SYSTEM_NAME = "نغمة تنبيه النظام"
 
-    /** القيمة "default" القديمة كانت تعني صوت النظام قبل اعتماد المنشاوي كافتراضي. */
+    /** The old "default" value meant the system sound, before Minshawi became the default. */
     fun normalize(id: String?): String = if (id == null || id == "default") DEFAULT else id
 
     private fun pretty(file: String) = file.substringBeforeLast('.').replace('_', ' ')
@@ -39,7 +39,7 @@ object Sounds {
 
     fun nameOf(ctx: Context, id: String) = all(ctx).firstOrNull { it.id == id }?.name ?: SYSTEM_NAME
 
-    /** ينسخ ملف الصوت المختار داخل التطبيق ليبقى متاحاً حتى لو حُذف الأصل. */
+    /** Copies the chosen sound file into the app so it stays available even if the original is deleted. */
     fun add(ctx: Context, uri: Uri): Boolean = runCatching {
         var name = "adhan_${System.currentTimeMillis()}.mp3"
         ctx.contentResolver.query(uri, null, null, null, null)?.use { c ->
@@ -60,7 +60,7 @@ object Sounds {
         if (id.startsWith("custom:")) File(dir(ctx), id.removePrefix("custom:")).delete()
     }
 
-    /** يجهّز المشغّل بالمصدر؛ يرجع false لو الملف غير موجود/تالف. */
+    /** Prepares the player with the source; returns false if the file is missing/corrupt. */
     fun setSource(ctx: Context, player: MediaPlayer, id: String): Boolean = runCatching {
         when {
             id.startsWith("builtin:") -> ctx.assets.openFd("adhan/" + id.removePrefix("builtin:")).use {

@@ -21,7 +21,7 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
 import com.muezzin.app.ThemeMode
 
-/** ألوان التطبيق. لكل نمط (ColorTheme) نسخة داكنة وفاتحة. */
+/** App colors. Each theme (ColorTheme) has a dark and a light variant. */
 data class Palette(
     val dark: Boolean,
     val bg: Color,
@@ -41,7 +41,7 @@ data class Palette(
     val danger: Color,
     val nav: Color,
     val north: Color,
-    /** لون توهّج الخلفية من فوق في الوضع الداكن، والنجوم اختيارية. */
+    /** Background glow color from the top in dark mode; stars are optional. */
     val glow: Color,
     val stars: Boolean
 )
@@ -70,7 +70,7 @@ val LightPalette = Palette(
     glow = Color(0xFFF4F5FC), stars = false
 )
 
-/** نمط "رمل وطوب": رمل دافي وطوبي، النسخة الفاتحة من التصميم رقم ٥. */
+/** "Sand and brick" theme: warm sand and brick tones, the light variant of design no. 5. */
 val SandLightPalette = Palette(
     dark = false,
     bg = Color(0xFFF3EBDD), card = Color(0xFFFBF6EC), card2 = Color(0xFFEADFCB),
@@ -95,7 +95,7 @@ val SandDarkPalette = Palette(
     glow = Color(0xFF3A2A1C), stars = false
 )
 
-/** نمط "زمرد وذهب": أخضر زمردي وذهبي، من التصميم رقم ١. */
+/** "Emerald and gold" theme: emerald green and gold, from design no. 1. */
 val EmeraldDarkPalette = Palette(
     dark = true,
     bg = Color(0xFF0C352C), card = Color(0xFF134A3F), card2 = Color(0xFF1A5C4F),
@@ -128,7 +128,7 @@ fun paletteFor(theme: com.muezzin.app.ColorTheme, dark: Boolean): Palette = when
 
 val LocalPalette = staticCompositionLocalOf { DarkPalette }
 
-/** هل المظهر الحالي داكن؟ يراعي الوضع التلقائي حسب الوقت، ويتحدّث كل دقيقة. */
+/** Is the current appearance dark? Respects the time-based auto mode and refreshes every minute. */
 @Composable
 fun isDark(s: AppSettings): Boolean {
     val system = isSystemInDarkTheme()
@@ -166,7 +166,7 @@ fun MuezzinTheme(dark: Boolean, colorTheme: com.muezzin.app.ColorTheme, fontScal
             LocalContentColor provides p.text,
             androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(
                 androidx.compose.ui.platform.LocalDensity.current.density,
-                // مستقل عن خط النظام: حجم الخط داخل التطبيق من إعداد التطبيق فقط
+                // Independent of the system font: the in-app font size comes only from the app setting
                 fontScale
             )
         ) { content() }

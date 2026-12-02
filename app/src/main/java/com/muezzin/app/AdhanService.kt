@@ -52,7 +52,7 @@ class AdhanService : Service() {
 
     private val handler = android.os.Handler(android.os.Looper.getMainLooper())
 
-    /** رفع الصوت تدريجياً خلال ١٥ ثانية. */
+    /** Gradually raises the volume over 15 seconds. */
     private fun fadeIn() {
         var v = 0.1f
         player?.setVolume(v, v)
@@ -80,13 +80,13 @@ class AdhanService : Service() {
             player = mp
             true
         }.getOrDefault(false)
-        // المختار ← المنشاوي ← نغمة النظام
+        // Chosen -> Minshawi -> system tone
         if (!tryPlay(soundId) && !tryPlay(Sounds.DEFAULT) && !tryPlay(Sounds.SYSTEM)) stopAdhan()
     }
 
     /**
-     * زر الصوت يوقف الأذان. جلسة الوسائط وحدها مش كفاية: طول ما الأذان بيشتغل محلياً النظام بيعدّل
-     * مستوى صوت الميديا مباشرة ومش بيوصّل الضغطة للجلسة. فبنراقب كمان تغيّر مستوى الميديا نفسه.
+     * The volume button stops the adhan. A media session alone is not enough: while the adhan plays locally the system adjusts
+     * the media volume directly and does not deliver the key press to the session. So we also watch the media volume itself for changes.
      */
     private var volumeReceiver: android.content.BroadcastReceiver? = null
 
@@ -98,12 +98,12 @@ class AdhanService : Service() {
             override fun onReceive(c: Context, i: Intent) {
                 if (i.getIntExtra("android.media.EXTRA_VOLUME_STREAM_TYPE", -1) != android.media.AudioManager.STREAM_MUSIC) return
                 val v = i.getIntExtra("android.media.EXTRA_VOLUME_STREAM_VALUE", last)
-                // نتجاهل أول ثانيتين عشان أي تعديل من النظام وقت البداية ما يوقفش الأذان
+                // Ignore the first two seconds so any system adjustment at startup does not stop the adhan
                 if (v != last && android.os.SystemClock.elapsedRealtime() - startedAt > 2000) stopAdhan()
                 last = v
             }
         }
-        // البث من النظام، فلازم يكون exported وإلا بعض الإصدارات بتتجاهله
+        // The broadcast comes from the system, so it must be exported or some versions ignore it
         androidx.core.content.ContextCompat.registerReceiver(
             this, r, android.content.IntentFilter("android.media.VOLUME_CHANGED_ACTION"),
             androidx.core.content.ContextCompat.RECEIVER_EXPORTED
@@ -111,7 +111,7 @@ class AdhanService : Service() {
         volumeReceiver = r
         runCatching {
             val s = MediaSession(this, "muezzin")
-            // بدون Callback النظام بيوصّل ضغطة الزر للجلسة لكن onAdjustVolume ما بتتنادّيش
+            // Without a Callback the system delivers the key press to the session, but onAdjustVolume is never called
             s.setCallback(object : MediaSession.Callback() {})
             s.setPlaybackToRemote(object : VolumeProvider(VOLUME_CONTROL_RELATIVE, 100, 50) {
                 override fun onAdjustVolume(direction: Int) { stopAdhan() }

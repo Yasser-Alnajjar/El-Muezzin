@@ -22,11 +22,11 @@ import com.muezzin.app.ui.paletteFor
 import java.time.LocalDate
 import java.time.LocalTime
 
-/** ألوان الويدجت والشريط: نفس نمط التطبيق ومظهره (فاتح/داكن/تلقائي/النظام). */
+/** Widget and bar colors: same theme and appearance as the app (light/dark/auto/system). */
 class WTheme(ctx: Context, s: AppSettings) {
     val light = paletteFor(s.colorTheme, false)
     val dark = paletteFor(s.colorTheme, true)
-    /** عند "حسب النظام" نمرر اللونين ليبدّلهما النظام بنفسه (أندرويد ١٢+). */
+    /** For "follow system" we pass both colors and let the system swap them itself (Android 12+). */
     val dual = !s.autoTheme && s.theme == ThemeMode.SYSTEM
     private val nowDark = when {
         s.autoTheme -> LocalTime.now().let { isNight(it.hour * 60 + it.minute, s.darkFrom, s.darkTo) }
@@ -51,8 +51,8 @@ class WTheme(ctx: Context, s: AppSettings) {
 }
 
 /**
- * ويدجت الشاشة الرئيسية. العدّاد التنازلي Chronometer يعمل بنفسه،
- * والبيانات تتحدّث مع كل منبّه (كل صلاة ومنتصف الليل) وعند فتح التطبيق.
+ * Home screen widget. The Chronometer countdown runs on its own,
+ * and the data refreshes on every alarm (each prayer and midnight) and when the app is opened.
  */
 object Widgets {
     fun updateAll(ctx: Context, s: AppSettings) {
@@ -79,7 +79,7 @@ object Widgets {
     private val names = listOf(R.id.name0, R.id.name1, R.id.name2, R.id.name3, R.id.name4, R.id.name5)
     private val timesIds = listOf(R.id.time0, R.id.time1, R.id.time2, R.id.time3, R.id.time4, R.id.time5)
 
-    /** ربع حلقة في الزاوية: مسار باهت وفوقه التقدّم بين الصلاة السابقة والقادمة. */
+    /** A quarter ring in the corner: a faint track with the progress between the previous and next prayer on top. */
     private fun ring(ctx: Context, color: Int, progress: Float): Bitmap {
         val d = ctx.resources.displayMetrics.density
         val size = (72 * d).toInt()

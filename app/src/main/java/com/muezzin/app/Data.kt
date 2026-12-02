@@ -7,16 +7,16 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 
-/** الصلوات. الشروق صلاة سنة (fard = false) وليست فرضًا، والباقي فرض. */
+/** The prayers. Shuruq is a sunnah prayer (fard = false), not an obligation; the rest are obligatory. */
 enum class Prayer(val ar: String, val fard: Boolean = true) {
     FAJR("الفجر"), SHURUQ("الشروق", false), DHUHR("الظهر"), ASR("العصر"), MAGHRIB("المغرب"), ISHA("العشاء");
 
 }
 
-/** طريقة التنبيه عند دخول وقت الصلاة. */
+/** How to alert when a prayer time starts. */
 enum class AlertMode(val ar: String) { ADHAN("أذان"), VIBRATE("اهتزاز"), SILENT("صامت") }
 
-/** نمط الألوان. المظهر (فاتح/داكن) منفصل عنه، وكل نمط له نسخة فاتحة وداكنة. */
+/** Color theme. Appearance (light/dark) is separate, and each theme has a light and a dark variant. */
 const val AZKAR_SIZE_MIN = 18
 const val AZKAR_SIZE_MAX = 44
 const val AZKAR_SIZE_DEFAULT = 26
@@ -27,25 +27,25 @@ enum class ColorTheme(val ar: String, val sub: String) {
 
 enum class ThemeMode(val ar: String) { LIGHT("فاتح"), DARK("داكن"), SYSTEM("حسب النظام") }
 
-/** التذكير الافتراضي قبل الأذان بالدقائق، والمستخدم يقدر يقفله. */
+/** Default reminder before the adhan in minutes; the user can turn it off. */
 const val DEFAULT_REMINDER = 15
 
-/** الوقت الافتراضي للمظهر التلقائي: داكن من ٦ م إلى ٦ ص. */
+/** Default times for automatic appearance: dark from 6 PM to 6 AM. */
 const val DEFAULT_DARK_FROM = 18 * 60
 const val DEFAULT_DARK_TO = 6 * 60
 
-/** هل الوقت الحالي (دقيقة من اليوم) داخل فترة الوضع الداكن؟ تدعم الفترة التي تعدّي منتصف الليل. */
+/** Is the current time (minute of day) inside the dark period? Supports a period that crosses midnight. */
 fun isNight(minute: Int, from: Int, to: Int): Boolean =
     if (from == to) false else if (from < to) minute in from until to else minute >= from || minute < to
 
 data class PrayerSettings(
     val mode: AlertMode = AlertMode.ADHAN,
-    val offset: Int = 0,           // تعديل الوقت بالدقائق
+    val offset: Int = 0,           // Time adjustment in minutes
     val sound: String = Sounds.DEFAULT, // builtin:<file> | custom:<file> | system
-    val reminder: Int = DEFAULT_REMINDER // دقائق قبل الأذان (0 = بدون تذكير)
+    val reminder: Int = DEFAULT_REMINDER // Minutes before the adhan (0 = no reminder)
 )
 
-/** الإعدادات الافتراضية للصلاة. الشروق وحده صامت افتراضيًا وبدون تذكير. */
+/** Default per-prayer settings. Only Shuruq is silent by default, with no reminder. */
 fun defaultPrayer(p: Prayer) =
     if (p.fard) PrayerSettings() else PrayerSettings(mode = AlertMode.SILENT, reminder = 0)
 
@@ -58,25 +58,25 @@ data class AppSettings(
     val madhab: String = "SHAFI",
     val hijriAdjust: Int = 0,
     val prayers: Map<Prayer, PrayerSettings> = Prayer.values().associateWith { defaultPrayer(it) },
-    // المظهر والشريط الثابت
+    // Appearance and the pinned bar
     val theme: ThemeMode = ThemeMode.SYSTEM,
     val colorTheme: ColorTheme = ColorTheme.NIGHT,
-    /** تغيير المظهر تلقائياً حسب الوقت: داكن من darkFrom إلى darkTo (دقيقة من اليوم). */
+    /** Switch appearance automatically by time: dark from darkFrom to darkTo (minute of day). */
     val autoTheme: Boolean = false,
-    /** مقياس حجم الخط في التطبيق (١ = عادي). */
+    /** In-app font size scale (1 = normal). */
     val fontScale: Float = 1f,
     val darkFrom: Int = DEFAULT_DARK_FROM,
     val darkTo: Int = DEFAULT_DARK_TO,
     val bar: Boolean = true,
     val barCountdown: Boolean = true,
-    // الأذان
+    // Adhan
     val volumeStop: Boolean = true,
     val fadeIn: Boolean = false,
-    // التذكيرات
+    // Reminders
     val fridayOn: Boolean = true,
     val fridayMinutes: Int = 45,
     val kahfOn: Boolean = true,
-    val kahfMinute: Int = 10 * 60, // دقيقة من اليوم (١٠:٠٠ ص)
+    val kahfMinute: Int = 10 * 60, // Minute of day (10:00 AM)
     val suhoorOn: Boolean = true,
     val suhoorMinutes: Int = 30
 )
@@ -111,7 +111,7 @@ class Store(context: Context) {
         val kahfMinute = intPreferencesKey("kahf_minute")
         val suhoorOn = booleanPreferencesKey("suhoor_on")
         val suhoorMinutes = intPreferencesKey("suhoor_min")
-        fun on(p: Prayer) = booleanPreferencesKey("${p.name}_on") // قديم: قبل إضافة طريقة التنبيه
+        fun on(p: Prayer) = booleanPreferencesKey("${p.name}_on") // Legacy: before the alert mode was added
         fun mode(p: Prayer) = stringPreferencesKey("${p.name}_mode")
         fun off(p: Prayer) = intPreferencesKey("${p.name}_off")
         fun snd(p: Prayer) = stringPreferencesKey("${p.name}_snd")
@@ -170,17 +170,17 @@ class Store(context: Context) {
     suspend fun setReminder(p: Prayer, v: Int) = set(K.rem(p), v.coerceIn(0, 120))
     suspend fun setTheme(t: ThemeMode) = set(K.theme, t.name)
 
-    /** سجل صيام رمضان لسنة هجرية: ٣٠ حرفاً، 0 = لم يُسجَّل، 1 = صُمت، 2 = فاتني. */
+    /** Ramadan fasting log for a Hijri year: 30 characters, 0 = not recorded, 1 = fasted, 2 = missed. */
     fun fastLog(hijriYear: Int): Flow<String> = ds.data.map { it[K.fast(hijriYear)] ?: "0".repeat(30) }
     suspend fun setFastLog(hijriYear: Int, log: String) = set(K.fast(hijriYear), log)
 
     /**
-     * عدّ الأذكار لليوم الحالي، المفتاح "القسم:رقم الذكر". يبدأ من الصفر كل يوم.
-     * التخزين نص: السطر الأول التاريخ، ثم سطر لكل عدّ بصيغة مفتاح=قيمة.
+     * Azkar counts for the current day, keyed "section:zikr index". Resets to zero every day.
+     * Stored as text: the first line is the date, then one line per count as key=value.
      */
     val azkarCounts: Flow<Map<String, Int>> = ds.data.map { decodeAzkar(it[K.azkar]) }
 
-    /** حجم خط نص الذكر في شاشة قراءة الأذكار (sp)، مستقل عن حجم خط التطبيق. */
+    /** Font size of the zikr text on the azkar reading screen (sp), independent of the app font size. */
     val azkarTextSize: Flow<Int> = ds.data.map { (it[K.azkarSize] ?: AZKAR_SIZE_DEFAULT).coerceIn(AZKAR_SIZE_MIN, AZKAR_SIZE_MAX) }
     suspend fun setAzkarTextSize(v: Int) = set(K.azkarSize, v.coerceIn(AZKAR_SIZE_MIN, AZKAR_SIZE_MAX))
 
@@ -201,25 +201,25 @@ class Store(context: Context) {
         writeAzkarLog(it, category, 0)
     }
 
-    // ---- السجل: الصلوات التي صُلّيت، والأذكار المكتملة، لكل يوم ----
+    // ---- Log: prayers performed and azkar completed, per day ----
 
     private fun pKey(d: java.time.LocalDate) = stringSetPreferencesKey("plog_$d")
     private fun aKey(d: java.time.LocalDate) = stringPreferencesKey("alog_$d")
 
-    /** يسجّل (أو يلغي تسجيل) أداء صلاة في يوم معيّن. */
+    /** Records (or un-records) a prayer as performed on a given day. */
     suspend fun togglePrayer(d: java.time.LocalDate, p: Prayer) = ds.edit {
-        if (d.isAfter(java.time.LocalDate.now())) return@edit // لا تسجيل لأيام قادمة
+        if (d.isAfter(java.time.LocalDate.now())) return@edit // No logging for future days
         val cur = it[pKey(d)] ?: emptySet()
         it[pKey(d)] = if (p.name in cur) cur - p.name else cur + p.name
     }
 
-    /** يسجّل أداء صلاة (بدون إلغاء لو كانت مسجّلة)، مثلاً من زر الإشعار. */
+    /** Records a prayer as performed (without un-recording if already recorded), e.g. from the notification button. */
     suspend fun markPrayer(d: java.time.LocalDate, p: Prayer) = ds.edit {
         if (d.isAfter(java.time.LocalDate.now())) return@edit
         it[pKey(d)] = (it[pKey(d)] ?: emptySet()) + p.name
     }
 
-    /** الصلوات المسجّلة لكل يوم. */
+    /** Recorded prayers for each day. */
     val prayerLog: Flow<Map<java.time.LocalDate, Set<Prayer>>> = ds.data.map { p ->
         p.asMap().mapNotNull { (k, v) ->
             if (!k.name.startsWith("plog_") || v !is Set<*>) return@mapNotNull null
@@ -228,7 +228,7 @@ class Store(context: Context) {
         }.toMap()
     }
 
-    /** عدد الأذكار المكتملة في كل قسم، لكل يوم: قسم ← عدد. */
+    /** Number of completed azkar in each section, per day: section -> count. */
     val azkarLog: Flow<Map<java.time.LocalDate, Map<String, Int>>> = ds.data.map { p ->
         p.asMap().mapNotNull { (k, v) ->
             if (!k.name.startsWith("alog_") || v !is String) return@mapNotNull null

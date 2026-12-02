@@ -12,7 +12,7 @@ import java.time.ZoneId
 object Scheduler {
     const val EXTRA_PRAYER = "prayer"
     const val EXTRA_KIND = "kind"
-    /** الوقت المقرّر للتنبيه. لو وصل المنبّه بعده أو قبله بكثير (تغيير الساعة) نتجاهله. */
+    /** The time the alert is scheduled for. If the alarm arrives long after or before it (clock change) we ignore it. */
     const val EXTRA_AT = "at"
     const val MAX_OFF_MS = 15 * 60_000L
 
@@ -43,7 +43,7 @@ object Scheduler {
 
     private fun prayerPi(ctx: Context, p: Prayer, kind: Int, at: Long = 0L) = pi(ctx, p.ordinal * 2 + kind, kind, p, at)
 
-    /** منبّه دقيق يعمل في Doze عبر setAlarmClock، ولا يحتاج صلاحيات المنبّهات الدقيقة المقيّدة في Google Play. */
+    /** An exact alarm that works in Doze via setAlarmClock and needs none of the restricted exact-alarm permissions on Google Play. */
     fun exact(ctx: Context, at: Long, pi: PendingIntent) {
         val am = ctx.getSystemService(AlarmManager::class.java)
         val open = PendingIntent.getActivity(
@@ -52,7 +52,7 @@ object Scheduler {
         alarmClock(am, at, open, pi)
     }
 
-    /** لو النظام رفض المنبّه الدقيق ما نوقعش التطبيق؛ نرجع لمنبّه تقريبي. */
+    /** If the system rejects the exact alarm don't crash the app; fall back to an inexact alarm. */
     private fun alarmClock(am: AlarmManager, at: Long, open: PendingIntent, pi: PendingIntent) {
         try {
             am.setAlarmClock(AlarmManager.AlarmClockInfo(at, open), pi)
@@ -65,8 +65,8 @@ object Scheduler {
         date.atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli() + minute * 60_000L
 
     /**
-     * يجدول أقرب موعد لكل تنبيه، ويُعاد استدعاؤه بعد كل إطلاق، وعند الإقلاع وتغيير الوقت والإعدادات.
-     * ويحدّث أيضاً الشريط الثابت والويدجت.
+     * Schedules the nearest time for each alert; called again after every firing, on boot, and on time or settings changes.
+     * Also refreshes the pinned bar and the widgets.
      */
     fun scheduleAll(ctx: Context, s: AppSettings) {
         val am = ctx.getSystemService(AlarmManager::class.java)
@@ -87,7 +87,7 @@ object Scheduler {
 
             times.firstOrNull { it > now }?.let {
                 earliest = minOf(earliest, it)
-                // الأذان والاهتزاز: setAlarmClock هو الأدق ولا يحتاج صلاحية خاصة
+                // Adhan and vibration: setAlarmClock is the most precise and needs no special permission
                 val timed = prayerPi(ctx, p, KIND_PRAYER, it)
                 if (ps.mode == AlertMode.SILENT) exact(ctx, it, timed)
                 else alarmClock(am, it, open, timed)
@@ -99,7 +99,7 @@ object Scheduler {
         }
         if (earliest != Long.MAX_VALUE) Health.recordNext(ctx, earliest)
 
-        // الجمعة: تذكير الصلاة قبل أذان الظهر
+        // Friday: prayer reminder before the Dhuhr adhan
         val fridayPi = pi(ctx, RC_FRIDAY, KIND_FRIDAY)
         am.cancel(fridayPi)
         if (s.fridayOn) {
@@ -108,7 +108,7 @@ object Scheduler {
                 .firstOrNull { it > now }?.let { exact(ctx, it, pi(ctx, RC_FRIDAY, KIND_FRIDAY, at = it)) }
         }
 
-        // سورة الكهف
+        // Surah Al-Kahf
         val kahfPi = pi(ctx, RC_KAHF, KIND_KAHF)
         am.cancel(kahfPi)
         if (s.kahfOn) {
@@ -117,7 +117,7 @@ object Scheduler {
                 .firstOrNull { it > now }?.let { exact(ctx, it, pi(ctx, RC_KAHF, KIND_KAHF, at = it)) }
         }
 
-        // السحور: قبل الإمساك في أيام رمضان
+        // Suhoor: before imsak during Ramadan
         val suhoorPi = pi(ctx, RC_SUHOOR, KIND_SUHOOR)
         am.cancel(suhoorPi)
         if (s.suhoorOn) {
@@ -127,9 +127,9 @@ object Scheduler {
                 .firstOrNull { it > now }?.let { exact(ctx, it, pi(ctx, RC_SUHOOR, KIND_SUHOOR, at = it)) }
         }
 
-        // تحديث التاريخ في الشريط والويدجت بعد منتصف الليل
+        // Refresh the date in the bar and widgets after midnight
         val refreshPi = pi(ctx, RC_REFRESH, KIND_REFRESH)
-        // وقت تبديل المظهر التلقائي (داكن/فاتح) علشان الويدجت والشريط يتبدّلوا في وقتهم
+        // Time of the automatic appearance switch (dark/light) so widgets and the bar switch on time
         val switches = if (s.autoTheme) listOf(today, today.plusDays(1))
             .flatMap { d -> listOf(atMinute(d, s.darkFrom), atMinute(d, s.darkTo)) }.filter { it > now } else emptyList()
         val refreshAt = (switches + atMinute(today.plusDays(1), 1) + (now + 15 * 60_000L)).min()
