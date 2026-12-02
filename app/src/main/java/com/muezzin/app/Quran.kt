@@ -35,7 +35,7 @@ object Quran {
     /** Reads and parses assets/quran/NNN.txt (cached). */
     @Synchronized
     fun load(ctx: Context, surah: Surah): SurahText = cache.getOrPut(surah.n) {
-        val raw = ctx.assets.open("quran/%03d.txt".format(surah.n)).bufferedReader(Charsets.UTF_8).use { it.readText() }
+        val raw = ctx.assets.open(String.format(java.util.Locale.ROOT, "quran/%03d.txt", surah.n)).bufferedReader(Charsets.UTF_8).use { it.readText() }
         parse(surah, raw)
     }
 

@@ -52,7 +52,7 @@ private fun UpdateCard(version: String) {
             }
             is Updater.State.Available -> {
                 Text("يوجد إصدار جديد ${Fmt.ar(s.version)}", fontSize = 16.sp, fontWeight = FontWeight.Bold)
-                if (s.size > 0) Text("الحجم ${Fmt.ar("%.1f".format(s.size / 1_048_576f))} ميجابايت", fontSize = 13.sp, color = P.muted)
+                if (s.size > 0) Text("الحجم ${Fmt.ar(String.format(java.util.Locale.US, "%.1f", s.size / 1_048_576f))} ميجابايت", fontSize = 13.sp, color = P.muted)
                 PrimaryButton("حدّث الآن", Icons.Filled.Download) {
                     if (ctx.packageManager.canRequestPackageInstalls()) Updater.install(ctx, s)
                     else runCatching {
