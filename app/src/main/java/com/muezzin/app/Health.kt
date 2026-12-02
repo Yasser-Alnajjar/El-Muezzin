@@ -24,6 +24,8 @@ import androidx.core.app.NotificationManagerCompat
 object Health {
     private fun p(ctx: Context) = ctx.getSharedPreferences("health", Context.MODE_PRIVATE)
     private const val GRACE_MS = 3 * 60_000L
+    /** A missed-alarm warning expires after 12 hours so an old incident does not stay on screen forever. */
+    private const val MISSED_TTL_MS = 12 * 3600_000L
 
     // ---------- Actual alarm monitoring ----------
 
@@ -67,8 +69,8 @@ object Health {
         val ringerNormal: Boolean,
         val quiet: Boolean
     ) {
-        /** The system restricts the app in the background (battery settings, the manufacturer, or an alarm that was really missed). */
-        val restricted get() = bgRestricted || standbyRestricted || missed || autostartOff
+        /** The system restricts the app in the background (battery settings or an alarm that was really missed). Autostart is only a hint: reading it is unreliable. */
+        val restricted get() = bgRestricted || standbyRestricted || missed
         val volumeOk get() = volumePct > 0
     }
 
@@ -86,7 +88,7 @@ object Health {
             standbyRestricted = Build.VERSION.SDK_INT >= 28 && runCatching {
                 ctx.getSystemService(UsageStatsManager::class.java).appStandbyBucket >= UsageStatsManager.STANDBY_BUCKET_RESTRICTED
             }.getOrDefault(false),
-            missed = missedAt(ctx) > 0,
+            missed = missedAt(ctx).let { it > 0 && System.currentTimeMillis() - it < MISSED_TTL_MS },
             autostartOff = Oem.autostartAllowed(ctx) == false,
             channelOk = ch == null || (ch.importance >= NotificationManager.IMPORTANCE_DEFAULT && ch.sound != null &&
                 Notifier.isStableSoundUri(ch.sound.toString())),

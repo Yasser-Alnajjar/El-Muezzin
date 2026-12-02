@@ -98,13 +98,12 @@ private fun buildItems(ctx: Context, s: AppSettings, open: (Page) -> Unit): List
     val reasons = buildList {
         if (h.bgRestricted) add("التطبيق مقيّد في الخلفية من إعدادات البطارية")
         if (h.standbyRestricted) add("النظام حطّ التطبيق في أقصى درجات التقييد")
-        if (h.autostartOff) add("\"التشغيل التلقائي\" مقفول")
         if (h.missed) add("الأذان الأخير ما اشتغلش في موعده")
     }
     val oem = Oem.label
     items += CheckItem("background", "التطبيق شغال في الخلفية",
         if (h.restricted) reasons.joinToString("، ") + (if (oem != null) ". فعّل التشغيل التلقائي وخلّي البطارية \"بدون قيود\" على جهاز $oem" else "")
-        else (if (oem != null) "جهاز $oem بيقفل التطبيقات أحياناً، بس لحد دلوقتي مفيش أي تقييد. " else "") + "بنراقب الأذان في موعده، ولو اتأخر هتتبلّغ هنا",
+        else (if (h.autostartOff) "ملاحظة: قراءة \"التشغيل التلقائي\" على جهازك مش مضمونة، لو مفعّله من الإعدادات تجاهل الملاحظة. " else if (oem != null) "جهاز $oem بيقفل التطبيقات أحياناً، بس لحد دلوقتي مفيش أي تقييد. " else "") + "بنراقب الأذان في موعده، ولو اتأخر هتتبلّغ هنا",
         if (h.restricted) CheckState.WARN else CheckState.OK, true, if (h.restricted) "فتح إعدادات الشركة" else null) { Oem.openSettings(ctx) }
 
     items += CheckItem("place", "الموقع وطريقة الحساب",
