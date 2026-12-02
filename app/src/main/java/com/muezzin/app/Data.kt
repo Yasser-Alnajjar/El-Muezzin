@@ -20,6 +20,9 @@ enum class AlertMode(val ar: String) { ADHAN("أذان"), VIBRATE("اهتزاز"
 const val AZKAR_SIZE_MIN = 18
 const val AZKAR_SIZE_MAX = 44
 const val AZKAR_SIZE_DEFAULT = 26
+const val QURAN_SIZE_MIN = 18
+const val QURAN_SIZE_MAX = 40
+const val QURAN_SIZE_DEFAULT = 24
 
 enum class ColorTheme(val ar: String, val sub: String) {
     NIGHT("ليل نيلي", "أزرق ليلي وذهبي"), SAND("رمل وطوب", "رمل دافي وطوبي"), EMERALD("زمرد وذهب", "أخضر زمردي وذهبي")
@@ -118,6 +121,9 @@ class Store(context: Context) {
         fun rem(p: Prayer) = intPreferencesKey("${p.name}_rem")
         fun fast(hijriYear: Int) = stringPreferencesKey("fast_$hijriYear")
         val azkar = stringPreferencesKey("azkar_counts")
+        val quranSize = intPreferencesKey("quran_text_size")
+        val quranLast = stringPreferencesKey("quran_last")
+        val quranScroll = booleanPreferencesKey("quran_scroll")
     }
 
     val flow: Flow<AppSettings> = ds.data.map { p ->
@@ -182,6 +188,20 @@ class Store(context: Context) {
 
     /** Font size of the zikr text on the azkar reading screen (sp), independent of the app font size. */
     val azkarTextSize: Flow<Int> = ds.data.map { (it[K.azkarSize] ?: AZKAR_SIZE_DEFAULT).coerceIn(AZKAR_SIZE_MIN, AZKAR_SIZE_MAX) }
+    /** Font size of the Quran text (sp), independent of the app font size. */
+    val quranTextSize: Flow<Int> = ds.data.map { (it[K.quranSize] ?: QURAN_SIZE_DEFAULT).coerceIn(QURAN_SIZE_MIN, QURAN_SIZE_MAX) }
+    suspend fun setQuranTextSize(v: Int) = set(K.quranSize, v.coerceIn(QURAN_SIZE_MIN, QURAN_SIZE_MAX))
+
+    /** Last place read in the Quran: (surah number, ayah number), or null if nothing was read yet. */
+    val quranLast: Flow<Pair<Int, Int>?> = ds.data.map { p ->
+        p[K.quranLast]?.split(":")?.let { v -> if (v.size == 2) (v[0].toIntOrNull() to v[1].toIntOrNull()).let { (a, b) -> if (a != null && b != null && a in 1..114 && b >= 1) a to b else null } else null }
+    }
+    /** Reading mode: false = swipe between pages, true = continuous scrolling. */
+    val quranScroll: Flow<Boolean> = ds.data.map { it[K.quranScroll] ?: true }
+    suspend fun setQuranScroll(v: Boolean) = set(K.quranScroll, v)
+
+    suspend fun setQuranLast(surah: Int, ayah: Int) = set(K.quranLast, "$surah:$ayah")
+
     suspend fun setAzkarTextSize(v: Int) = set(K.azkarSize, v.coerceIn(AZKAR_SIZE_MIN, AZKAR_SIZE_MAX))
 
     suspend fun setAzkarCount(key: String, count: Int) = ds.edit {

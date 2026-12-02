@@ -32,7 +32,7 @@ import com.muezzin.app.Scheduler
 import com.muezzin.app.Updater
 import com.muezzin.app.Store
 
-enum class Tab(val label: String) { TIMES("المواقيت"), AZKAR("الأذكار"), QIBLA("القبلة"), CALENDAR("التقويم"), SETTINGS("الإعدادات") }
+enum class Tab(val label: String) { TIMES("المواقيت"), AZKAR("القراءة"), QIBLA("القبلة"), CALENDAR("التقويم"), SETTINGS("الإعدادات") }
 
 /** Sub-pages, each section on its own page. */
 enum class Page { LOCATION, ADHAN, AUDIO, REMINDERS, APPEARANCE, RAMADAN, ABOUT, SUPPORT, UPDATES, CHECKUP }
@@ -70,6 +70,7 @@ fun App(store: Store, s: AppSettings) {
         if (now - lastBack < 2000) { (ctx as? android.app.Activity)?.finish(); return@BackHandler }
         lastBack = now
         when {
+            azkarCat?.startsWith("quran:") == true -> azkarCat = "quran"
             azkarCat != null -> azkarCat = null
             pageStack.isNotEmpty() -> pageStack = pageStack.copyOf(pageStack.size - 1)
             else -> android.widget.Toast.makeText(ctx, "اضغط مرتين للخروج", android.widget.Toast.LENGTH_SHORT).show()
@@ -86,7 +87,7 @@ fun App(store: Store, s: AppSettings) {
     val resume = rememberResumeTick()
     val issues = remember(resume, s) { Health.blocking(ctx) }
     val back: () -> Unit = { pageStack = pageStack.copyOf(maxOf(pageStack.size - 1, 0)) }
-    val showNav = (page == null && azkarCat == null) || page == Page.RAMADAN
+    val showNav = (page == null && (azkarCat == null || azkarCat == "quran")) || page == Page.RAMADAN
 
     Scaffold(
         containerColor = P.bg,
@@ -147,7 +148,15 @@ fun App(store: Store, s: AppSettings) {
                 null -> when (tab) {
                     Tab.TIMES -> TimesScreen(s, store, open)
                     Tab.AZKAR -> azkarCat.let { c ->
-                        if (c == null) AzkarHome(store) { azkarCat = it } else AzkarReader(c, store, s.fontScale) { azkarCat = null }
+                        when {
+                            c == null -> AzkarHome(store, onQuran = { azkarCat = "quran" }) { azkarCat = it }
+                            c == "quran" -> QuranHome(store) { azkarCat = "quran:$it" }
+                            c.startsWith("quran:") -> {
+                                val n = c.removePrefix("quran:").toInt()
+                                key(n) { QuranReader(n, store, s.fontScale, onOpen = { azkarCat = "quran:$it" }, back = { azkarCat = "quran" }) }
+                            }
+                            else -> AzkarReader(c, store, s.fontScale) { azkarCat = null }
+                        }
                     }
                     Tab.QIBLA -> QiblaScreen(s)
                     Tab.CALENDAR -> CalendarScreen(s, open)

@@ -40,11 +40,20 @@ private fun iconFor(id: String): ImageVector = when (id) {
 
 /** First screen: choose an azkar group. */
 @Composable
-fun AzkarHome(store: Store, onOpen: (String) -> Unit) {
+fun AzkarHome(store: Store, onQuran: () -> Unit, onOpen: (String) -> Unit) {
     val counts by store.azkarCounts.collectAsState(initial = emptyMap())
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp)) {
-        PageHeader("الأذكار", "اختر الأذكار التي تريد قراءتها")
+        PageHeader("القراءة", "المصحف الشريف والأذكار")
         Spacer(Modifier.height(10.dp))
+        val last by store.quranLast.collectAsState(initial = null)
+        Panel(padding = PaddingValues(0.dp), gap = 0.dp) {
+            NavRow(
+                Icons.Filled.AutoStories, "المصحف الشريف",
+                last?.let { (s, a) -> "تابع من سورة ${com.muezzin.app.SURAHS[s - 1].name} - الآية ${Fmt.ar(a)}" } ?: "١١٤ سورة", false, onClick = onQuran
+            )
+        }
+        Spacer(Modifier.height(14.dp))
+        Text("الأذكار", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = P.accentText, modifier = Modifier.padding(bottom = 8.dp))
         Panel(padding = PaddingValues(0.dp), gap = 0.dp) {
             Azkar.all.forEachIndexed { i, c ->
                 val done = c.items.indices.count { (counts["${c.id}:$it"] ?: 0) >= c.items[it].count }

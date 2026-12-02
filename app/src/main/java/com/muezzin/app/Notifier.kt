@@ -204,7 +204,6 @@ object Notifier {
             .setOngoing(true)
             .setShowWhen(false)
             .addAction(0, "إيقاف", stop)
-            .addAction(prayedAction(ctx, p))
             .addAction(quietAction(ctx))
             .build()
 
