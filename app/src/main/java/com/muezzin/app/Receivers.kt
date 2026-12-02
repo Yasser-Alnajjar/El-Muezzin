@@ -53,6 +53,7 @@ class AlarmReceiver : BroadcastReceiver() {
                 Scheduler.snoozeKahf(ctx); return
             }
         }
+        Quiet.restoreIfExpired(ctx)
         val prayer = intent.getStringExtra(Scheduler.EXTRA_PRAYER)
             ?.let { runCatching { Prayer.valueOf(it) }.getOrNull() }
         val kind = intent.getIntExtra(Scheduler.EXTRA_KIND, Scheduler.KIND_PRAYER)

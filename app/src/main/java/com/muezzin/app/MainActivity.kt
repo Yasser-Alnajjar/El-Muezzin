@@ -18,6 +18,7 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         Notifier.ensureChannels(this)
+        Quiet.restoreIfExpired(this)
         val store = Store(this)
         setContent {
             val settings by store.flow.collectAsState(initial = null)
