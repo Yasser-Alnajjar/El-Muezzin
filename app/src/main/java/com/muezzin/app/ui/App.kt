@@ -6,6 +6,11 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.draw.clip
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Warning
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CalendarMonth
@@ -22,13 +27,14 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.muezzin.app.AppSettings
+import com.muezzin.app.Health
 import com.muezzin.app.Scheduler
 import com.muezzin.app.Store
 
 enum class Tab(val label: String) { TIMES("المواقيت"), AZKAR("الأذكار"), QIBLA("القبلة"), CALENDAR("التقويم"), SETTINGS("الإعدادات") }
 
 /** الصفحات الفرعية، كل قسم في صفحة لوحده. */
-enum class Page { LOCATION, ADHAN, AUDIO, REMINDERS, APPEARANCE, RAMADAN, ABOUT, SUPPORT }
+enum class Page { LOCATION, ADHAN, AUDIO, REMINDERS, APPEARANCE, RAMADAN, ABOUT, SUPPORT, CHECKUP }
 
 @Composable
 fun App(store: Store, s: AppSettings) {
@@ -63,6 +69,14 @@ fun App(store: Store, s: AppSettings) {
     }
 
     val open: (Page) -> Unit = { pageStack = pageStack + it.ordinal }
+
+    // تنبيه عام فوق كل الصفحات: مرة واحدة كل فتحة للتطبيق، ويقدر المستخدم يقفله.
+    // بيظهر بس لو في حاجة بتمنع الأذان أو التذكير يشتغلوا فعلاً، وبيختفي لوحده لو اتصلّحت.
+    var bannerDismissed by rememberSaveable { mutableStateOf(false) }
+    var bannerReady by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { kotlinx.coroutines.delay(2400); bannerReady = true } // بعد ما أنيميشن الافتتاح يخلص
+    val resume = rememberResumeTick()
+    val issues = remember(resume, s) { Health.blocking(ctx) }
     val back: () -> Unit = { pageStack = pageStack.copyOf(maxOf(pageStack.size - 1, 0)) }
     val showNav = (page == null && azkarCat == null) || page == Page.RAMADAN
 
@@ -97,7 +111,16 @@ fun App(store: Store, s: AppSettings) {
     ) { pad ->
         Box(Modifier.fillMaxSize()) {
             NightSky(Modifier.fillMaxSize())
-            Box(Modifier.fillMaxSize().padding(pad)) {
+            Column(Modifier.fillMaxSize().padding(pad)) {
+            androidx.compose.animation.AnimatedVisibility(
+                visible = bannerReady && !bannerDismissed && issues.isNotEmpty() && page != Page.CHECKUP,
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                enter = androidx.compose.animation.slideInVertically { -it } + androidx.compose.animation.fadeIn(),
+                exit = androidx.compose.animation.slideOutVertically { -it } + androidx.compose.animation.fadeOut()
+            ) {
+                IssueBanner(issues, onOpen = { bannerDismissed = true; open(Page.CHECKUP) }, onClose = { bannerDismissed = true })
+            }
+            Box(Modifier.weight(1f).fillMaxWidth()) {
             when (page) {
                 Page.LOCATION -> LocationPage(s, store, back)
                 Page.ADHAN -> AdhanPage(s, store, back, open)
@@ -107,6 +130,7 @@ fun App(store: Store, s: AppSettings) {
                 Page.RAMADAN -> RamadanScreen(s, store, back)
                 Page.ABOUT -> AboutPage(back)
                 Page.SUPPORT -> SupportPage(back)
+                Page.CHECKUP -> CheckupPage(s, open, back)
                 null -> when (tab) {
                     Tab.TIMES -> TimesScreen(s, store, open)
                     Tab.AZKAR -> azkarCat.let { c ->
@@ -118,7 +142,35 @@ fun App(store: Store, s: AppSettings) {
                 }
             }
             }
+            }
         }
     }
 }
 
+
+/** تنبيه أحمر بيشرح إيه اللي بيمنع الأذان يشتغل، مع زر يفتح فحص التشغيل وزر X للإغلاق. */
+@Composable
+private fun IssueBanner(issues: List<String>, onOpen: () -> Unit, onClose: () -> Unit) {
+    androidx.compose.foundation.layout.Row(
+        Modifier.fillMaxWidth()
+            .clip(androidx.compose.foundation.shape.RoundedCornerShape(16.dp))
+            .background(P.card)
+            .border(1.5.dp, P.danger, androidx.compose.foundation.shape.RoundedCornerShape(16.dp))
+            .clickable(onClick = onOpen).padding(start = 6.dp, end = 14.dp, top = 10.dp, bottom = 10.dp),
+        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Icon(Icons.Filled.Warning, null, Modifier.size(24.dp), tint = P.danger)
+        Column(Modifier.weight(1f)) {
+            Text("في حاجة بتمنع الأذان يشتغل صح", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = P.text)
+            Text(
+                issues.take(2).joinToString("، ") + if (issues.size > 2) "، و${com.muezzin.app.Fmt.ar(issues.size - 2)} كمان" else "",
+                fontSize = 12.sp, color = P.muted
+            )
+            Text("اضغط وافتح فحص التشغيل", fontSize = 12.sp, color = P.danger, fontWeight = FontWeight.Bold)
+        }
+        Box(Modifier.size(32.dp).clip(androidx.compose.foundation.shape.CircleShape).clickable(onClick = onClose), contentAlignment = androidx.compose.ui.Alignment.Center) {
+            Icon(Icons.Filled.Close, "إغلاق", Modifier.size(18.dp), tint = P.muted)
+        }
+    }
+}

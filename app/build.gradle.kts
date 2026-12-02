@@ -57,4 +57,5 @@ dependencies {
     implementation("androidx.core:core-ktx:1.15.0")
     implementation("androidx.datastore:datastore-preferences:1.1.1")
     implementation("com.batoulapps.adhan:adhan:1.2.1")
+    testImplementation("junit:junit:4.13.2")
 }

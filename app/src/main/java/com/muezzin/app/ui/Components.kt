@@ -165,7 +165,7 @@ fun OutlineButton(text: String, modifier: Modifier = Modifier, onClick: () -> Un
 
 /** صف في قائمة الإعدادات يفتح صفحة فرعية. */
 @Composable
-fun NavRow(icon: ImageVector, title: String, sub: String, divider: Boolean, onClick: () -> Unit) {
+fun NavRow(icon: ImageVector, title: String, sub: String, divider: Boolean, iconTint: Color = P.accentText, subColor: Color = P.muted, onClick: () -> Unit) {
     Column {
         if (divider) HorizontalDivider(color = P.line)
         Row(
@@ -176,10 +176,10 @@ fun NavRow(icon: ImageVector, title: String, sub: String, divider: Boolean, onCl
             Box(
                 Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(P.card2),
                 contentAlignment = Alignment.Center
-            ) { Icon(icon, null, Modifier.size(20.dp), tint = P.accentText) }
+            ) { Icon(icon, null, Modifier.size(20.dp), tint = iconTint) }
             Column(Modifier.weight(1f)) {
                 Text(title, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-                Text(sub, fontSize = 12.sp, color = P.muted, maxLines = 2)
+                Text(sub, fontSize = 12.sp, color = subColor, maxLines = 2)
             }
             Icon(Icons.Filled.ChevronLeft, null, Modifier.size(20.dp), tint = P.muted)
         }

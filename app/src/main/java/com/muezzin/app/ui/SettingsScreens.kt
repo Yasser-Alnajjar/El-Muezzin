@@ -74,17 +74,14 @@ fun SettingsHub(s: AppSettings, open: (Page) -> Unit) {
         Spacer(Modifier.height(16.dp))
         SectionLabel("تأكد من التشغيل", P.muted)
         Spacer(Modifier.height(8.dp))
-        val exempt = remember(msg) { ctx.getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(ctx.packageName) }
+        val resume = rememberResumeTick()
+        val (ready, total) = remember(resume, s, msg) { checkupSummary(ctx, s) }
         Panel(padding = PaddingValues(0.dp), gap = 0.dp) {
-            NavRow(Icons.Filled.PlayArrow, "تجربة الأذان الآن", "شغّل الأذان دلوقتي وتأكد من الصوت", false) { AdhanService.test(ctx) }
-            NavRow(Icons.Filled.BatteryChargingFull, "استثناء من توفير البطارية",
-                if (exempt) "مستثنى، تمام" else "علشان الأذان ما يتأخرش", true) {
-                if (exempt) msg = "التطبيق مستثنى من توفير البطارية بالفعل"
-                else ctx.startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
-            }
+            val all = ready == total
+            NavRow(if (all) Icons.Filled.TaskAlt else Icons.Filled.Warning, "فحص التشغيل",
+                if (all) "كل حاجة جاهزة" else "${Fmt.ar(total - ready)} محتاجة تتظبط، اضغط وكمّلها",
+                false, if (all) P.ok else P.danger, if (all) P.muted else P.danger) { open(Page.CHECKUP) }
         }
-        Text("على أجهزة شاومي وأوبو: فعّل أيضاً \"التشغيل التلقائي\" من إعدادات التطبيق.",
-            fontSize = 12.sp, color = P.muted, modifier = Modifier.padding(top = 8.dp, start = 4.dp))
         Spacer(Modifier.height(16.dp))
         SectionLabel("عن المؤذن", P.muted)
         Spacer(Modifier.height(8.dp))

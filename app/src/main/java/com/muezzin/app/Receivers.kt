@@ -57,6 +57,7 @@ class AlarmReceiver : BroadcastReceiver() {
         val prayer = intent.getStringExtra(Scheduler.EXTRA_PRAYER)
             ?.let { runCatching { Prayer.valueOf(it) }.getOrNull() }
         val kind = intent.getIntExtra(Scheduler.EXTRA_KIND, Scheduler.KIND_PRAYER)
+        if (kind == Scheduler.KIND_PRAYER || kind == Scheduler.KIND_REMINDER) Health.recordFired(ctx)
 
         // لو الساعة اتغيّرت والمنبّه وصل بعد موعده أو قبله بكثير، لا نشغّل أذاناً أو تذكيراً بأثر رجعي
         val at = intent.getLongExtra(Scheduler.EXTRA_AT, 0L)
@@ -97,6 +98,7 @@ class AlarmReceiver : BroadcastReceiver() {
 /** إعادة الجدولة بعد إعادة التشغيل أو تغيير الوقت/المنطقة الزمنية أو تحديث التطبيق. */
 class BootReceiver : BroadcastReceiver() {
     override fun onReceive(ctx: Context, intent: Intent) {
+        Health.onReset(ctx)
         Quiet.onBoot(ctx)
         async(ctx) { Scheduler.scheduleAll(ctx, it) }
     }

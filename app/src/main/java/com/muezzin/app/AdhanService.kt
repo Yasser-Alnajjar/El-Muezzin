@@ -84,10 +84,35 @@ class AdhanService : Service() {
         if (!tryPlay(soundId) && !tryPlay(Sounds.DEFAULT) && !tryPlay(Sounds.SYSTEM)) stopAdhan()
     }
 
-    /** زر الصوت الفعلي يوقف الأذان أثناء التشغيل (جلسة وسائط بمستوى صوت بعيد). */
+    /**
+     * زر الصوت يوقف الأذان. جلسة الوسائط وحدها مش كفاية: طول ما الأذان بيشتغل محلياً النظام بيعدّل
+     * مستوى صوت الميديا مباشرة ومش بيوصّل الضغطة للجلسة. فبنراقب كمان تغيّر مستوى الميديا نفسه.
+     */
+    private var volumeReceiver: android.content.BroadcastReceiver? = null
+
     private fun startVolumeKeyStop() {
+        val startedAt = android.os.SystemClock.elapsedRealtime()
+        val am = getSystemService(android.media.AudioManager::class.java)
+        var last = am.getStreamVolume(android.media.AudioManager.STREAM_MUSIC)
+        val r = object : android.content.BroadcastReceiver() {
+            override fun onReceive(c: Context, i: Intent) {
+                if (i.getIntExtra("android.media.EXTRA_VOLUME_STREAM_TYPE", -1) != android.media.AudioManager.STREAM_MUSIC) return
+                val v = i.getIntExtra("android.media.EXTRA_VOLUME_STREAM_VALUE", last)
+                // نتجاهل أول ثانيتين عشان أي تعديل من النظام وقت البداية ما يوقفش الأذان
+                if (v != last && android.os.SystemClock.elapsedRealtime() - startedAt > 2000) stopAdhan()
+                last = v
+            }
+        }
+        // البث من النظام، فلازم يكون exported وإلا بعض الإصدارات بتتجاهله
+        androidx.core.content.ContextCompat.registerReceiver(
+            this, r, android.content.IntentFilter("android.media.VOLUME_CHANGED_ACTION"),
+            androidx.core.content.ContextCompat.RECEIVER_EXPORTED
+        )
+        volumeReceiver = r
         runCatching {
             val s = MediaSession(this, "muezzin")
+            // بدون Callback النظام بيوصّل ضغطة الزر للجلسة لكن onAdjustVolume ما بتتنادّيش
+            s.setCallback(object : MediaSession.Callback() {})
             s.setPlaybackToRemote(object : VolumeProvider(VOLUME_CONTROL_RELATIVE, 100, 50) {
                 override fun onAdjustVolume(direction: Int) { stopAdhan() }
             })
@@ -101,6 +126,7 @@ class AdhanService : Service() {
 
     private fun releaseAll() {
         handler.removeCallbacksAndMessages(null)
+        volumeReceiver?.let { runCatching { unregisterReceiver(it) } }; volumeReceiver = null
         runCatching { player?.stop() }
         player?.release(); player = null
         session?.release(); session = null

@@ -76,6 +76,8 @@ object Scheduler {
             ctx, 100, Intent(ctx, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE
         )
 
+        Health.checkMissed(ctx)
+        var earliest = Long.MAX_VALUE
         for (p in Prayer.values()) {
             val ps = s.prayers.getValue(p)
             val times = PrayerCalc.occurrences(s, p, today)
@@ -84,6 +86,7 @@ object Scheduler {
             am.cancel(prayerPi); am.cancel(remPi)
 
             times.firstOrNull { it > now }?.let {
+                earliest = minOf(earliest, it)
                 // الأذان والاهتزاز: setAlarmClock هو الأدق ولا يحتاج صلاحية خاصة
                 val timed = prayerPi(ctx, p, KIND_PRAYER, it)
                 if (ps.mode == AlertMode.SILENT) exact(ctx, it, timed)
@@ -91,9 +94,10 @@ object Scheduler {
             }
             if (ps.reminder > 0) {
                 times.map { it - ps.reminder * 60_000L }.firstOrNull { it > now }
-                    ?.let { exact(ctx, it, prayerPi(ctx, p, KIND_REMINDER, it)) }
+                    ?.let { earliest = minOf(earliest, it); exact(ctx, it, prayerPi(ctx, p, KIND_REMINDER, it)) }
             }
         }
+        if (earliest != Long.MAX_VALUE) Health.recordNext(ctx, earliest)
 
         // الجمعة: تذكير الصلاة قبل أذان الظهر
         val fridayPi = pi(ctx, RC_FRIDAY, KIND_FRIDAY)

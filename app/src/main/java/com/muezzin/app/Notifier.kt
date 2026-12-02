@@ -21,7 +21,15 @@ object Notifier {
     const val CH_VIBRATE = "prayer_vibrate"
     const val CH_SILENT = "prayer_silent"
     const val CH_REMINDER = "reminder"
-    const val CH_PRAYER_REMINDER = "prayer_reminder"
+    /**
+     * قاعدة ثابتة: الصوت في القناة بيتحفظ بالاسم (raw/reminder_soon) مش برقم المورد، لأن الرقم بيتغير مع كل نسخة.
+     * القناة ما بتتعدّلش بعد إنشائها (وإعادة إنشائها بنفس الـ ID بترجّع الإعدادات القديمة)، فالـ ID بيتحسب من إعداداتها:
+     * أي تغيير في الصوت أو الأهمية بيطلّع ID جديد تلقائياً والقديمة بتتمسح.
+     */
+    const val REMINDER_SOUND = "reminder_soon"
+    private const val REMINDER_PREFIX = "prayer_reminder"
+    val CH_PRAYER_REMINDER = "${REMINDER_PREFIX}_" +
+        "${REMINDER_SOUND}|${NotificationManager.IMPORTANCE_HIGH}".hashCode().toUInt().toString(16)
     const val CH_BAR = "bar"
     const val CH_QUIET = "quiet"
 
@@ -34,8 +42,18 @@ object Notifier {
     private const val ACCENT = 0xFF6D4DF6.toInt()
     private val VIBRATION = longArrayOf(0, 600, 300, 600, 300, 600)
 
+    fun reminderSoundUri(ctx: Context): Uri =
+        Uri.parse("${ContentResolver.SCHEME_ANDROID_RESOURCE}://${ctx.packageName}/raw/$REMINDER_SOUND")
+
+    /** true لو مسار الصوت بالاسم (…/raw/name) مش برقم مورد (…/2131296256). */
+    fun isStableSoundUri(uri: String?): Boolean =
+        uri != null && Regex("""^android\.resource://[^/]+/raw/[A-Za-z_][A-Za-z0-9_]*$""").matches(uri)
+
     fun ensureChannels(ctx: Context) {
         val nm = ctx.getSystemService(NotificationManager::class.java)
+        nm.notificationChannels
+            .filter { it.id.startsWith(REMINDER_PREFIX) && it.id != CH_PRAYER_REMINDER }
+            .forEach { nm.deleteNotificationChannel(it.id) }
         nm.createNotificationChannels(
             listOf(
                 NotificationChannel(CH_ADHAN, "الأذان", NotificationManager.IMPORTANCE_HIGH).apply {
@@ -50,7 +68,7 @@ object Notifier {
                 NotificationChannel(CH_REMINDER, "التذكيرات", NotificationManager.IMPORTANCE_DEFAULT),
                 NotificationChannel(CH_PRAYER_REMINDER, "اقترب موعد الأذان", NotificationManager.IMPORTANCE_HIGH).apply {
                     setSound(
-                        Uri.parse("${ContentResolver.SCHEME_ANDROID_RESOURCE}://${ctx.packageName}/${R.raw.reminder_soon}"),
+                        reminderSoundUri(ctx),
                         AudioAttributes.Builder()
                             .setUsage(AudioAttributes.USAGE_NOTIFICATION)
                             .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build()
@@ -172,6 +190,16 @@ object Notifier {
             .setContentText("بعد ${Fmt.ar(minutes)} دقيقة")
             .setAutoCancel(true)
             .addAction(quietAction(ctx))
+            .build()
+    )
+
+    /** إشعار تجريبي على قناة التذكير نفسها، من صفحة فحص التشغيل. */
+    fun testReminder(ctx: Context) = post(
+        ctx, 299,
+        base(ctx, CH_PRAYER_REMINDER)
+            .setContentTitle("تجربة: اقترب موعد الأذان")
+            .setContentText("لو سمعت الصوت يبقى التنبيه شغال")
+            .setAutoCancel(true)
             .build()
     )
 
