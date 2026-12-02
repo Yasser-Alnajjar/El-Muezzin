@@ -221,7 +221,7 @@ fun AdhanPage(s: AppSettings, store: Store, back: () -> Unit, open: (Page) -> Un
         // The general choice for all the prayers; a prayer that is different below is an exception
         val exceptions = Prayer.values().filter { s.prayers.getValue(it).mode == AlertMode.ADHAN && s.prayers.getValue(it).takbirException }
         Panel(radius = 18.dp, padding = PaddingValues(14.dp), gap = 8.dp) {
-            Text("شكل الأذان لكل الصلوات", fontSize = 16.sp, fontWeight = FontWeight.Bold)
+            Text("الأذان الافتراضي لكل الصلوات", fontSize = 16.sp, fontWeight = FontWeight.Bold)
             Segmented(listOf("الأذان كامل", "التكبير فقط"), if (s.takbirAll) 1 else 0, Modifier.fillMaxWidth(), height = 38.dp) {
                 scope.launch { store.setTakbirAll(it == 1) }
             }
