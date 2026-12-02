@@ -280,6 +280,10 @@ object Notifier {
                 v.setChronometerCountDown(R.id.countdown, true)
             }
         }
+        // Text sizes are fixed in dp (they don't follow the system font) and scaled by the in-app font size instead
+        val fs = s.fontScale
+        fun size(v: RemoteViews, id: Int, dp: Float) = v.setTextViewTextSize(id, android.util.TypedValue.COMPLEX_UNIT_DIP, dp * fs)
+        for (v in listOf(small, big)) { size(v, R.id.title, 15f); size(v, R.id.countdown, 15f); size(v, R.id.sub, 13f) }
         big.setProgressBar(R.id.progress, 1000, (next.progress(now) * 1000).toInt(), false)
         val th = WTheme(ctx, s)
         for (v in listOf(small, big)) th.text(v, R.id.countdown) { it.accentText }
@@ -293,6 +297,7 @@ object Notifier {
         Prayer.values().forEachIndexed { i, p ->
             big.setTextViewText(names[i], p.ar)
             big.setTextViewText(times[i], Fmt.time(day.times.getValue(p), false))
+            size(big, names[i], 12f); size(big, times[i], 13f)
             if (p == next.prayer) {
                 big.setInt(cells[i], "setBackgroundResource", R.drawable.w_cell)
                 th.tint(big, cells[i]) { it.accent }
