@@ -45,7 +45,11 @@ data class PrayerSettings(
     val mode: AlertMode = AlertMode.ADHAN,
     val offset: Int = 0,           // Time adjustment in minutes
     val sound: String = Sounds.DEFAULT, // builtin:<file> | custom:<file> | system
-    val reminder: Int = DEFAULT_REMINDER // Minutes before the adhan (0 = no reminder)
+    val reminder: Int = DEFAULT_REMINDER, // Minutes before the adhan (0 = no reminder)
+    /** Play only the opening "Allahu akbar, Allahu akbar" of the adhan, as a reminder, instead of the whole adhan. */
+    val takbirOnly: Boolean = false,
+    /** Where the takbir-only reminder stops, in ms from the start of the sound (0 = automatic: the known end of the built-in sounds). */
+    val takbirMs: Int = 0
 )
 
 /** Default per-prayer settings. Only Shuruq is silent by default, with no reminder. */
@@ -119,6 +123,8 @@ class Store(context: Context) {
         fun off(p: Prayer) = intPreferencesKey("${p.name}_off")
         fun snd(p: Prayer) = stringPreferencesKey("${p.name}_snd")
         fun rem(p: Prayer) = intPreferencesKey("${p.name}_rem")
+        fun takbir(p: Prayer) = booleanPreferencesKey("${p.name}_takbir")
+        fun takbirMs(p: Prayer) = intPreferencesKey("${p.name}_takbir_ms")
         fun fast(hijriYear: Int) = stringPreferencesKey("fast_$hijriYear")
         val azkar = stringPreferencesKey("azkar_counts")
         val quranSize = intPreferencesKey("quran_text_size")
@@ -139,7 +145,7 @@ class Store(context: Context) {
             prayers = Prayer.values().associateWith {
                 val mode = p[K.mode(it)]?.let { m -> runCatching { AlertMode.valueOf(m) }.getOrNull() }
                     ?: if (p[K.on(it)] == false) AlertMode.SILENT else defaultPrayer(it).mode
-                PrayerSettings(mode, p[K.off(it)] ?: 0, Sounds.normalize(p[K.snd(it)]), p[K.rem(it)] ?: defaultPrayer(it).reminder)
+                PrayerSettings(mode, p[K.off(it)] ?: 0, Sounds.normalize(p[K.snd(it)]), p[K.rem(it)] ?: defaultPrayer(it).reminder, p[K.takbir(it)] ?: false, p[K.takbirMs(it)] ?: 0)
             },
             theme = p[K.theme]?.let { runCatching { ThemeMode.valueOf(it) }.getOrNull() } ?: d.theme,
             colorTheme = p[K.colorTheme]?.let { runCatching { ColorTheme.valueOf(it) }.getOrNull() } ?: d.colorTheme,
@@ -173,6 +179,8 @@ class Store(context: Context) {
     suspend fun setMode(p: Prayer, m: AlertMode) = set(K.mode(p), m.name)
     suspend fun setOffset(p: Prayer, v: Int) = set(K.off(p), v.coerceIn(-60, 60))
     suspend fun setSound(p: Prayer, v: String) = set(K.snd(p), v)
+    suspend fun setTakbirOnly(p: Prayer, v: Boolean) = set(K.takbir(p), v)
+    suspend fun setTakbirMs(p: Prayer, v: Int) = set(K.takbirMs(p), if (v <= 0) 0 else v.coerceIn(Sounds.TAKBIR_MIN_MS, Sounds.TAKBIR_MAX_MS))
     suspend fun setReminder(p: Prayer, v: Int) = set(K.rem(p), v.coerceIn(0, 120))
     suspend fun setTheme(t: ThemeMode) = set(K.theme, t.name)
 

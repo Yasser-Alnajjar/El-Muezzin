@@ -242,6 +242,35 @@ fun AdhanPage(s: AppSettings, store: Store, back: () -> Unit, open: (Page) -> Un
                         Text(Sounds.nameOf(ctx, ps.sound), Modifier.weight(1f), fontSize = 14.sp)
                         Text("تغيير", fontSize = 13.sp, color = P.accentText)
                     }
+                    Segmented(listOf("الأذان كامل", "التكبير فقط"), if (ps.takbirOnly) 1 else 0, Modifier.fillMaxWidth(), height = 38.dp) {
+                        scope.launch { store.setTakbirOnly(p, it == 1) }
+                    }
+                    if (ps.takbirOnly) {
+                        val endMs = Sounds.takbirEndMs(ps.sound, ps.takbirMs)
+                        val testing = previewer.playing == "takbir:${ps.sound}"
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text("يقف عند", fontSize = 14.sp, modifier = Modifier.weight(1f))
+                            TextButton(onClick = { scope.launch { store.setTakbirMs(p, endMs - Sounds.TAKBIR_STEP_MS) } }) { Text("−", fontSize = 20.sp, color = P.accentText) }
+                            Text(Fmt.ar(String.format(java.util.Locale.US, "%.1f", endMs / 1000f)) + " ث", fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                            TextButton(onClick = { scope.launch { store.setTakbirMs(p, endMs + Sounds.TAKBIR_STEP_MS) } }) { Text("+", fontSize = 20.sp, color = P.accentText) }
+                            TextButton(onClick = { if (testing) previewer.stop() else previewer.takbir(ps.sound, endMs) }) {
+                                Text(if (testing) "إيقاف" else "تجربة", fontSize = 13.sp, color = P.accentText, fontWeight = FontWeight.Bold)
+                            }
+                        }
+                        Text(
+                            "هيقول \"الله أكبر، الله أكبر\" كتذكير بدخول الوقت وبعدها يقف.\n\n" +
+                                "إزاي تظبط مكان الوقوف:\n" +
+                                "١. اضغط \"تجربة\" واسمع الصوت لحد ما يقف.\n" +
+                                "٢. لو وقف قبل ما تخلص التكبيرتين، زوّد الثواني بزرار +.\n" +
+                                "٣. لو كمّل بعد التكبيرتين، قلّل الثواني بزرار −.\n" +
+                                "٤. جرّب تاني لحد ما يقف في المكان الصح.\n\n" +
+                                "ولو ضفت صوت جديد من مكتبة الأصوات، ظبطه بنفس الطريقة.",
+                            fontSize = 12.sp, lineHeight = 20.sp, color = P.muted
+                        )
+                        if (ps.takbirMs > 0) TextButton(onClick = { previewer.stop(); scope.launch { store.setTakbirMs(p, 0) } }) {
+                            Text("رجّعه تلقائي", fontSize = 12.sp, color = P.muted)
+                        }
+                    }
                 }
             }
         }
@@ -597,8 +626,33 @@ class Previewer(private val ctx: Context) {
         private set
     private var mp: MediaPlayer? = null
 
+    private val handler = android.os.Handler(android.os.Looper.getMainLooper())
+
     fun stop() {
+        handler.removeCallbacksAndMessages(null)
         runCatching { mp?.stop() }; mp?.release(); mp = null; playing = null
+    }
+
+    /** Plays the sound the way the takbir-only reminder does: until [endMs], with a short fade-out. */
+    fun takbir(id: String, endMs: Int) {
+        stop()
+        val p = MediaPlayer()
+        p.setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).build())
+        if (!Sounds.setSource(ctx, p, id)) { p.release(); return }
+        runCatching {
+            p.setOnCompletionListener { stop() }
+            p.prepare(); p.start(); mp = p; playing = "takbir:$id"
+            handler.postDelayed(object : Runnable {
+                var t = 0L
+                override fun run() {
+                    val m = mp ?: return
+                    t += 60
+                    val v = (1f - t / 600f).coerceAtLeast(0f)
+                    runCatching { m.setVolume(v, v) }
+                    if (t < 600) handler.postDelayed(this, 60) else stop()
+                }
+            }, (endMs - 100L).coerceAtLeast(0))
+        }.onFailure { p.release() }
     }
 
     fun toggle(id: String) {

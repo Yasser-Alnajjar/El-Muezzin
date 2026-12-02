@@ -44,8 +44,11 @@ class AdhanService : Service() {
         wake = getSystemService(PowerManager::class.java)
             .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "muezzin:adhan").apply { acquire(10 * 60_000L) }
 
+        val takbirOnly = s.prayers.getValue(prayer).takbirOnly
+        val takbirMs = s.prayers.getValue(prayer).takbirMs
         play(soundId)
-        if (s.fadeIn) fadeIn()
+        // The reminder version is short, so it starts at full volume and fades out at the end of the takbir
+        if (takbirOnly) scheduleTakbirEnd(Sounds.takbirEndMs(playedId, takbirMs)) else if (s.fadeIn) fadeIn()
         if (s.volumeStop) startVolumeKeyStop()
         return START_NOT_STICKY
     }
@@ -66,6 +69,25 @@ class AdhanService : Service() {
         })
     }
 
+    /** The sound that is actually playing (the chosen one, or a fallback). */
+    private var playedId = Sounds.DEFAULT
+
+    /** Stops after the opening takbir: a short fade-out around [endMs], then the adhan ends like a normal one. */
+    private fun scheduleTakbirEnd(endMs: Int) {
+        val fadeStart = (endMs - 100L).coerceAtLeast(0)
+        val fadeLen = 600L
+        handler.postDelayed(object : Runnable {
+            var t = 0L
+            override fun run() {
+                val p = player ?: return
+                t += 60
+                val v = (1f - t / fadeLen.toFloat()).coerceAtLeast(0f)
+                runCatching { p.setVolume(v, v) }
+                if (t < fadeLen) handler.postDelayed(this, 60) else stopAdhan()
+            }
+        }, fadeStart)
+    }
+
     private fun play(soundId: String) {
         val attrs = AudioAttributes.Builder()
             .setUsage(AudioAttributes.USAGE_MEDIA)
@@ -78,6 +100,7 @@ class AdhanService : Service() {
             mp.setOnErrorListener { _, _, _ -> stopAdhan(); true }
             mp.prepare(); mp.start()
             player = mp
+            playedId = id
             true
         }.getOrDefault(false)
         // Chosen -> Minshawi -> system tone

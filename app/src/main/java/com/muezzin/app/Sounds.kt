@@ -17,6 +17,24 @@ object Sounds {
     const val SYSTEM = "system"
     private const val SYSTEM_NAME = "نغمة تنبيه النظام"
 
+    /**
+     * Where the opening "Allahu akbar, Allahu akbar" ends in each built-in adhan (ms): the start of the first long pause,
+     * found by analysing the audio. Other sounds (added by the user) have no known end, so they use [TAKBIR_DEFAULT_MS].
+     */
+    private val TAKBIR_END_MS = mapOf(
+        "اذان_المنشاوي.mp3" to 12_900, "اذان_عبد_الباسط.mp3" to 9_300, "اذان_محمد_رفعت.mp3" to 9_000,
+        "اذان_مكة.mp3" to 10_800, "اذان_ناصر_القطامي.mp3" to 12_700
+    )
+    const val TAKBIR_DEFAULT_MS = 12_000
+    const val TAKBIR_MIN_MS = 2_000
+    const val TAKBIR_MAX_MS = 60_000
+    const val TAKBIR_STEP_MS = 500
+
+    /** Where the takbir-only reminder stops: the user's own setting if there is one, otherwise the known end of the sound. */
+    fun takbirEndMs(id: String, custom: Int = 0): Int =
+        if (custom > 0) custom
+        else TAKBIR_END_MS[id.removePrefix("builtin:")]?.takeIf { id.startsWith("builtin:") } ?: TAKBIR_DEFAULT_MS
+
     /** The old "default" value meant the system sound, before Minshawi became the default. */
     fun normalize(id: String?): String = if (id == null || id == "default") DEFAULT else id
 
