@@ -52,6 +52,6 @@ object Fmt {
     /** "١ ديسمبر ٢٠٢٦" */
     fun greg(d: LocalDate) = ar("${d.dayOfMonth} ${gregMonths[d.monthValue - 1]} ${d.year}")
 
-    /** "١ ديس" */
-    fun gregShort(d: LocalDate) = ar("${d.dayOfMonth} ${gregMonths[d.monthValue - 1].take(3)}")
+    /** "١ ديسمبر": اليوم والشهر كاملين من غير سنة، ومن غير اختصار لاسم الشهر لأنه مش سليم في العربي. */
+    fun gregShort(d: LocalDate) = ar("${d.dayOfMonth} ${gregMonths[d.monthValue - 1]}")
 }
