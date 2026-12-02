@@ -73,7 +73,7 @@
 ```bash
 git tag v1.0.23 && git push origin v1.0.23
 ```
-الـworkflow بيبني ويوقّع الـAPK والـAAB وينشر Release بنفس اسم الـtag. رقم آخر خانة هو `versionCode`، ولازم يزيد دايماً لأن تحديث التطبيق من جوه بيقارن بيه. أي push عادي بيبني بس من غير ما ينشر Release.
+الـworkflow بيبني ويوقّع الـAPK والـAAB وينشر Release بنفس اسم الـtag. رقم آخر خانة هو `versionCode`، ولازم يزيد دايماً لأن تحديث التطبيق من جوه بيقارن بيه. الـpush العادي مش بيشغّل أي حاجة، والبناء والنشر بيحصلوا بس لما تدفع tag.
 
 النشر على Google Play: [docs/PLAY_STORE.md](docs/PLAY_STORE.md).
 

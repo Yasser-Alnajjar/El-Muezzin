@@ -1,11 +1,9 @@
 name: Build APK
 
-# A GitHub Release is published ONLY when a version tag (vX.Y.Z) is pushed. Other pushes just build and upload artifacts.
+# Runs ONLY when a version tag (vX.Y.Z) is pushed: builds, signs, and publishes the GitHub Release. Normal pushes do nothing.
 on:
   push:
-    branches: ['**']
     tags: ['v*']
-  workflow_dispatch:
 
 permissions:
   contents: write
@@ -25,17 +23,12 @@ jobs:
       # because the in-app updater compares it with the installed versionCode).
       - name: Resolve version
         run: |
-          if [[ "$GITHUB_REF" == refs/tags/* ]]; then
-            if [[ ! "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-              echo "::error::Tag must look like v1.0.23 (got $GITHUB_REF_NAME)"; exit 1
-            fi
-            V="${GITHUB_REF_NAME#v}"
-            echo "VERSION_NAME=$V" >> "$GITHUB_ENV"
-            echo "VERSION_CODE=${V##*.}" >> "$GITHUB_ENV"
-          else
-            echo "VERSION_NAME=0.0.${GITHUB_RUN_NUMBER}-dev" >> "$GITHUB_ENV"
-            echo "VERSION_CODE=${GITHUB_RUN_NUMBER}" >> "$GITHUB_ENV"
+          if [[ ! "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::Tag must look like v1.0.23 (got $GITHUB_REF_NAME)"; exit 1
           fi
+          V="${GITHUB_REF_NAME#v}"
+          echo "VERSION_NAME=$V" >> "$GITHUB_ENV"
+          echo "VERSION_CODE=${V##*.}" >> "$GITHUB_ENV"
 
       - name: Decode signing key
         env:
@@ -65,9 +58,8 @@ jobs:
           name: El-Muezzin-aab
           path: app/build/outputs/bundle/release/app-release.aab
 
-      # Publish a GitHub Release with the APK and AAB, only for version tags
+      # Publish a GitHub Release with the APK and AAB
       - name: Publish GitHub Release
-        if: startsWith(github.ref, 'refs/tags/v')
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
