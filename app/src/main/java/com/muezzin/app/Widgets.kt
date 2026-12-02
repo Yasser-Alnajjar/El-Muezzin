@@ -41,6 +41,12 @@ class WTheme(ctx: Context, s: AppSettings) {
         else v.setTextColor(id, pick(cur).toArgb())
     }
 
+    private val fontScale = s.fontScale
+
+    /** Text size in dp (ignores the system font size) multiplied by the in-app font setting. */
+    fun size(v: RemoteViews, id: Int, dp: Float) =
+        v.setTextViewTextSize(id, android.util.TypedValue.COMPLEX_UNIT_DIP, dp * fontScale)
+
     fun tint(v: RemoteViews, id: Int, pick: (Palette) -> Color) {
         if (Build.VERSION.SDK_INT >= 31) {
             val l = if (dual) pick(light) else pick(cur)
@@ -99,6 +105,7 @@ object Widgets {
     fun next(ctx: Context, s: AppSettings) = RemoteViews(ctx.packageName, R.layout.widget_next).apply {
         val t = WTheme(ctx, s)
         val n = PrayerCalc.next(s)
+        t.size(this, R.id.lbl, 13f); t.size(this, R.id.prayer, 34f); t.size(this, R.id.time, 14f); t.size(this, R.id.countdown, 13f)
         setTextViewText(R.id.prayer, n.prayer.ar)
         setTextViewText(R.id.time, Fmt.time(n.time))
         countdown(R.id.countdown, n.time, "بعد %s")
@@ -118,6 +125,7 @@ object Widgets {
         val today = LocalDate.now()
         val n = PrayerCalc.next(s)
         val day = PrayerCalc.day(s, today)
+        t.size(this, R.id.hijri, 15f); t.size(this, R.id.sub, 12f); t.size(this, R.id.nextLabel, 12f); t.size(this, R.id.countdown, 20f)
         setTextViewText(R.id.hijri, PrayerCalc.hijriShort(today, s.hijriAdjust))
         setTextViewText(R.id.sub, "${s.place}، ${Fmt.weekday(today)}")
         setTextViewText(R.id.nextLabel, "${n.prayer.ar} بعد")
@@ -131,6 +139,7 @@ object Widgets {
             val active = p == n.prayer
             setTextViewText(names[i], p.ar)
             setTextViewText(timesIds[i], Fmt.time(day.times.getValue(p), false))
+            t.size(this, names[i], 12f); t.size(this, timesIds[i], 14f)
             t.tint(this, cells[i]) { if (active) it.accent else it.card2 }
             t.text(this, names[i]) { if (active) it.on else it.muted }
             t.text(this, timesIds[i]) { if (active) it.on else it.text }
@@ -142,6 +151,7 @@ object Widgets {
         val t = WTheme(ctx, s)
         val n = PrayerCalc.next(s)
         val day = PrayerCalc.day(s, LocalDate.now())
+        t.size(this, R.id.lbl, 13f); t.size(this, R.id.prayer, 22f); t.size(this, R.id.countdown, 15f)
         setTextViewText(R.id.prayer, "${n.prayer.ar}، ${Fmt.time(n.time)}")
         countdown(R.id.countdown, n.time)
         t.tint(this, R.id.root) { it.card }
@@ -153,6 +163,7 @@ object Widgets {
             val active = p == n.prayer
             setTextViewText(names[i], p.ar)
             setTextViewText(timesIds[i], Fmt.time(day.times.getValue(p)))
+            t.size(this, names[i], 15f); t.size(this, timesIds[i], 15f)
             setInt(cells[i], "setBackgroundResource", if (active) R.drawable.w_row else 0)
             if (active) t.tint(this, cells[i]) { it.accent }
             t.text(this, names[i]) { if (active) it.on else it.muted }

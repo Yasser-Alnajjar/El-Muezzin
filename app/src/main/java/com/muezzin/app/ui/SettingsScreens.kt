@@ -497,7 +497,7 @@ fun AppearancePage(s: AppSettings, store: Store, back: () -> Unit) {
                     }
                 }
             }
-            Text("يغيّر حجم الخط داخل التطبيق فقط. الويدجت والإشعار يتبعوا خط النظام.", fontSize = 12.sp, color = P.muted)
+            Text("يغيّر حجم الخط في التطبيق والويدجت والإشعار المثبت، ومش بيتأثر بحجم خط النظام.", fontSize = 12.sp, color = P.muted)
         }
         Panel(gap = 8.dp) {
             ToggleRow("شريط المواقيت الثابت", "يظهر دائماً في الإشعارات", s.bar) {

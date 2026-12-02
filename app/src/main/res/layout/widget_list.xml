@@ -26,7 +26,7 @@
                 android:layout_height="wrap_content"
                 android:text="الصلاة القادمة"
                 android:textColor="#5B3EE0"
-                android:textSize="13sp"
+                android:textSize="13dp"
                 android:textStyle="bold" />
 
             <TextView
@@ -35,7 +35,7 @@
                 android:layout_height="wrap_content"
                 android:fontFamily="serif"
                 android:textColor="#1A1740"
-                android:textSize="22sp"
+                android:textSize="22dp"
                 android:textStyle="bold" />
         </LinearLayout>
 
@@ -48,7 +48,7 @@
             android:paddingStart="14dp"
             android:paddingEnd="14dp"
             android:textColor="#FFFFFF"
-            android:textSize="15sp"
+            android:textSize="15dp"
             android:textStyle="bold" />
     </LinearLayout>
 
@@ -74,14 +74,14 @@
             android:layout_height="wrap_content"
             android:layout_weight="1"
             android:textColor="#5E5A80"
-            android:textSize="15sp" />
+            android:textSize="15dp" />
 
         <TextView
             android:id="@+id/time0"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:textColor="#5E5A80"
-            android:textSize="15sp" />
+            android:textSize="15dp" />
     </LinearLayout>
     <LinearLayout
         android:id="@+id/cell1"
@@ -99,14 +99,14 @@
             android:layout_height="wrap_content"
             android:layout_weight="1"
             android:textColor="#5E5A80"
-            android:textSize="15sp" />
+            android:textSize="15dp" />
 
         <TextView
             android:id="@+id/time1"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:textColor="#5E5A80"
-            android:textSize="15sp" />
+            android:textSize="15dp" />
     </LinearLayout>
     <LinearLayout
         android:id="@+id/cell2"
@@ -124,14 +124,14 @@
             android:layout_height="wrap_content"
             android:layout_weight="1"
             android:textColor="#5E5A80"
-            android:textSize="15sp" />
+            android:textSize="15dp" />
 
         <TextView
             android:id="@+id/time2"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:textColor="#5E5A80"
-            android:textSize="15sp" />
+            android:textSize="15dp" />
     </LinearLayout>
     <LinearLayout
         android:id="@+id/cell3"
@@ -149,14 +149,14 @@
             android:layout_height="wrap_content"
             android:layout_weight="1"
             android:textColor="#5E5A80"
-            android:textSize="15sp" />
+            android:textSize="15dp" />
 
         <TextView
             android:id="@+id/time3"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:textColor="#5E5A80"
-            android:textSize="15sp" />
+            android:textSize="15dp" />
     </LinearLayout>
     <LinearLayout
         android:id="@+id/cell4"
@@ -174,14 +174,14 @@
             android:layout_height="wrap_content"
             android:layout_weight="1"
             android:textColor="#5E5A80"
-            android:textSize="15sp" />
+            android:textSize="15dp" />
 
         <TextView
             android:id="@+id/time4"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:textColor="#5E5A80"
-            android:textSize="15sp" />
+            android:textSize="15dp" />
     </LinearLayout>
 <LinearLayout
         android:id="@+id/cell5"
@@ -199,14 +199,14 @@
             android:layout_height="wrap_content"
             android:layout_weight="1"
             android:textColor="#5E5A80"
-            android:textSize="15sp" />
+            android:textSize="15dp" />
 
         <TextView
             android:id="@+id/time5"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:textColor="#5E5A80"
-            android:textSize="15sp" />
+            android:textSize="15dp" />
     </LinearLayout>
     </LinearLayout>
 </LinearLayout>
