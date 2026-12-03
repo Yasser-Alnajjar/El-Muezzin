@@ -33,7 +33,7 @@ object Changelog {
         var date: String? = null
         val lists = HashMap<String, MutableList<String>>()
         var section: String? = null
-        for (raw in text.lines()) {
+        for (raw in text.removePrefix("\uFEFF").lines()) {
             val line = raw.trim()
             when {
                 line.startsWith("date:") -> date = line.removePrefix("date:").trim()

@@ -16,6 +16,8 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicLong
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
@@ -25,14 +27,22 @@ import java.net.URL
  * (version check) or taps "Update now" (APK download); the rest of the app stays fully offline.
  */
 object Updater {
-    private const val LATEST_URL = "https://api.github.com/repos/Yasser-Alnajjar/El-Muezzin/releases/latest"
+    internal const val REPO_API = "https://api.github.com/repos/Yasser-Alnajjar/El-Muezzin"
+    private const val LATEST_URL = "$REPO_API/releases/latest"
     const val ACTION_INSTALL_RESULT = "com.muezzin.app.INSTALL_RESULT"
 
     sealed interface State {
         data object Idle : State
         data object Checking : State
         data object UpToDate : State
-        data class Available(val version: String, val code: Int, val apkUrl: String, val size: Long) : State
+        /**
+         * [tag] is the real `tag_name` GitHub returned (e.g. "v1.0.28"), used as the ref for the release notes.
+         * [verified] is false for an update restored from storage or whose last check failed: it was seen before, but not confirmed just now.
+         */
+        data class Available(
+            val version: String, val code: Int, val apkUrl: String, val size: Long,
+            val tag: String = "", val verified: Boolean = true
+        ) : State
         data class Downloading(val progress: Float) : State
         data object Installing : State
         data class Error(val message: String) : State
@@ -64,14 +74,17 @@ object Updater {
         val p = prefs(ctx)
         val code = p.getInt("code", 0)
         if (code > currentCode(ctx)) {
-            val a = State.Available(p.getString("version", "") ?: "", code, p.getString("url", "") ?: "", p.getLong("size", 0))
+            // Restored from storage: shown, but marked as not verified until a fresh check confirms it
+            val a = State.Available(p.getString("version", "") ?: "", code, p.getString("url", "") ?: "", p.getLong("size", 0),
+                p.getString("tag", "") ?: "", verified = false)
             _pending.value = a
             if (_state.value is State.Idle) _state.value = a
         } else {
             p.edit().remove("code").apply()
             _pending.value = null
         }
-        if (System.currentTimeMillis() - p.getLong("last_check", 0) > RECHECK_MS) check(ctx, silent = true)
+        // A remembered update is always re-checked, since its release may have been deleted since
+        if (_pending.value != null || System.currentTimeMillis() - p.getLong("last_check", 0) > RECHECK_MS) check(ctx, silent = true)
         runCatching { scheduleBackground(ctx) }
     }
 
@@ -90,17 +103,21 @@ object Updater {
     /** Fetches the latest release; returns it if it's newer than this build, otherwise null. Throws on network errors. */
     private fun fetchNewer(ctx: Context): State.Available? {
         val json = JSONObject(httpGet(LATEST_URL))
-        val tag = json.getString("tag_name")                      // e.g. v1.0.57
-        val code = codeFromTag(tag)
         val assets = json.getJSONArray("assets")
-        var apk: JSONObject? = null
-        for (i in 0 until assets.length()) {
+        val list = (0 until assets.length()).map { i ->
             val a = assets.getJSONObject(i)
-            if (a.getString("name").endsWith(".apk")) { apk = a; break }
+            Asset(a.getString("name"), a.optString("browser_download_url"), a.optLong("size"))
         }
-        return if (code > currentCode(ctx) && apk != null)
-            State.Available(tag.removePrefix("v"), code, apk.getString("browser_download_url"), apk.optLong("size"))
-        else null
+        return pickUpdate(json.getString("tag_name"), list, currentCode(ctx))   // tag e.g. v1.0.57
+    }
+
+    internal data class Asset(val name: String, val url: String, val size: Long)
+
+    /** The update to offer for a release: needs a newer version and an APK asset, otherwise null. */
+    internal fun pickUpdate(tag: String, assets: List<Asset>, current: Int): State.Available? {
+        val code = codeFromTag(tag)
+        val apk = assets.firstOrNull { it.name.endsWith(".apk") && it.url.isNotBlank() }
+        return if (code > current && apk != null) State.Available(tag.removePrefix("v"), code, apk.url, apk.size, tag) else null
     }
 
     /** v1.0.57 -> 57, v1.1.0 -> 10100: the same rule the build workflow uses for versionCode. */
@@ -112,27 +129,60 @@ object Updater {
 
     private fun remember(ctx: Context, a: State.Available?) {
         val e = prefs(ctx).edit().putLong("last_check", System.currentTimeMillis())
-        if (a != null) e.putInt("code", a.code).putString("version", a.version).putString("url", a.apkUrl).putLong("size", a.size)
-        else e.remove("code")
+        if (a != null) e.putInt("code", a.code).putString("version", a.version).putString("url", a.apkUrl).putLong("size", a.size).putString("tag", a.tag)
+        else e.remove("code").remove("tag")
         e.apply()
         _pending.value = a
+        // Release notes are a separate feature: they must never be able to break the update check
+        if (a == null) runCatching { RemoteNotes.clear(ctx) }
     }
 
-    /** [silent]: a background refresh from app launch, which doesn't flip the Updates page into "checking". */
+    // Every check takes a number before its request; a result is applied only if no newer check has already been applied,
+    // so a slow, older response can never overwrite a newer one.
+    private val checkSeq = AtomicLong()
+    private var appliedSeq = 0L
+    private val applyLock = Any()
+    private val silentRunning = AtomicBoolean(false)
+
+    /**
+     * Applies a successful check: the answer is authoritative, so a previously known update is replaced or cleared.
+     * Never touches the state while a download or install is in progress. Returns false if a newer check was already applied.
+     */
+    private fun applyResult(ctx: Context, seq: Long, a: State.Available?): Boolean = synchronized(applyLock) {
+        if (seq < appliedSeq) return false
+        appliedSeq = seq
+        remember(ctx, a)
+        val s = _state.value
+        if (s !is State.Downloading && s !is State.Installing) _state.value = a ?: State.UpToDate
+        true
+    }
+
+    /** A failed check proves nothing: the known update stays, but is marked as not verified. */
+    private fun markUnverified() = synchronized(applyLock) {
+        _pending.value = _pending.value?.copy(verified = false)
+        (_state.value as? State.Available)?.let { _state.value = it.copy(verified = false) }
+    }
+
+    /** [silent]: a background refresh, which doesn't flip the Updates page into "checking". */
     fun check(ctx: Context, silent: Boolean = false) {
         val s = _state.value
         if (s is State.Checking || s is State.Downloading || s is State.Installing) return
+        if (silent && !silentRunning.compareAndSet(false, true)) return
         if (!silent) _state.value = State.Checking
         val app = ctx.applicationContext
+        val seq = checkSeq.incrementAndGet()
         scope.launch {
             try {
                 val a = fetchNewer(app)
-                remember(app, a)
                 // The user can already see this one in the app, so no notification for it
-                if (a != null) prefs(app).edit().putInt("notified", a.code).apply()
-                _state.value = a ?: State.UpToDate
+                if (applyResult(app, seq, a) && a != null) prefs(app).edit().putInt("notified", a.code).apply()
             } catch (e: Exception) {
-                if (!silent) _state.value = State.Error("تعذّر التحقق من التحديث. تأكد من الاتصال بالإنترنت.")
+                markUnverified()
+                if (!silent) synchronized(applyLock) {
+                    if (_state.value is State.Checking) _state.value = State.Error("تعذّر التحقق من التحديث. تأكد من الاتصال بالإنترنت.")
+                }
+            } finally {
+                if (silent) silentRunning.set(false)
             }
         }
     }
@@ -140,13 +190,15 @@ object Updater {
     /** Background job: checks and, once per new version, notifies the user. */
     internal fun backgroundCheck(ctx: Context) {
         try {
+            val seq = checkSeq.incrementAndGet()
             val a = fetchNewer(ctx)
-            remember(ctx, a)
+            applyResult(ctx, seq, a)
             if (a != null && a.code > prefs(ctx).getInt("notified", 0)) {
                 prefs(ctx).edit().putInt("notified", a.code).apply()
                 Notifier.update(ctx, a.version)
             }
         } catch (_: Exception) {
+            markUnverified()
         }
     }
 
