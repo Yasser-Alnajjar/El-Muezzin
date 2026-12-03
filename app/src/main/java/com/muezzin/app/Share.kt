@@ -43,6 +43,9 @@ object ShareText {
                 append("﴿").append(it.body).append("﴾\n")
                 append("— ").append(it.title)
             }
+            HitKind.RANGE -> {
+                append(it.body).append("\n— ").append(it.title)
+            }
             HitKind.SURAH -> {
                 append(it.title).append("\n").append(it.body).append("\n").append(it.source)
             }

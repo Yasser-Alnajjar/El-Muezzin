@@ -3,8 +3,16 @@ package com.muezzin.app.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.border
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.onLongClick
+import androidx.compose.ui.semantics.semantics
+import kotlinx.coroutines.coroutineScope
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -210,12 +218,30 @@ fun AzkarReader(catId: String, store: Store, appScale: Float, startAt: Int? = nu
             )
         }
 
+        // Press and hold: after a short moment this card (only) lights up and settles in slightly, then the share options open at the
+        // long-press time. Lifting early, or the touch turning into a scroll, fades it back; a plain tap still counts.
+        var pressing by remember(idx) { mutableStateOf(false) }
+        val glow by animateFloatAsState(if (pressing) 1f else 0f, tween(180), label = "zikrPress")
+        val tapNow by rememberUpdatedState({ tap() })
+        val shareNow by rememberUpdatedState({ share(AzkarSearch.dhikrItem(cat, idx)) })
+        val card = RoundedCornerShape(22.dp)
         Column(
             Modifier.weight(1f).fillMaxWidth()
-                .combinedClickable(
-                    interactionSource = remember { MutableInteractionSource() }, indication = null,
-                    onLongClickLabel = "مشاركة", onLongClick = { share(AzkarSearch.dhikrItem(cat, idx)) }, onClick = { tap() }
-                )
+                .graphicsLayer { val sc = 1f - 0.015f * glow; scaleX = sc; scaleY = sc }
+                .clip(card).background(P.accent.copy(alpha = 0.14f * glow)).border(1.5.dp, P.accent.copy(alpha = glow), card)
+                .semantics { onClick(label = null) { tapNow(); true }; onLongClick(label = "مشاركة") { shareNow(); true } }
+                .pointerInput(idx) {
+                    detectTapGestures(
+                        onPress = {
+                            coroutineScope {
+                                val show = launch { delay(140); pressing = true }
+                                try { tryAwaitRelease() } finally { show.cancel(); pressing = false }
+                            }
+                        },
+                        onTap = { tapNow() },
+                        onLongPress = { shareNow() }
+                    )
+                }
                 .verticalScroll(scroll).padding(vertical = 20.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center

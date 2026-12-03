@@ -139,6 +139,8 @@ class Store(context: Context) {
         val quranSize = intPreferencesKey("quran_text_size")
         val quranLast = stringPreferencesKey("quran_last")
         val quranScroll = booleanPreferencesKey("quran_scroll")
+        val quranMarks = stringPreferencesKey("quran_bookmarks")
+        val quranRanges = stringPreferencesKey("quran_ranges")
     }
 
     val flow: Flow<AppSettings> = ds.data.map { p ->
@@ -238,6 +240,16 @@ class Store(context: Context) {
     /** Reading mode: false = swipe between pages, true = continuous scrolling. */
     val quranScroll: Flow<Boolean> = ds.data.map { it[K.quranScroll] ?: true }
     suspend fun setQuranScroll(v: Boolean) = set(K.quranScroll, v)
+
+    /** Saved Quran pages (oldest first). Kept apart from the reading position, and works offline like everything else here. */
+    val quranBookmarks: Flow<List<QuranBookmark>> = ds.data.map { QuranBookmarks.decode(it[K.quranMarks]) }
+    suspend fun addQuranBookmark(b: QuranBookmark) = ds.edit { it[K.quranMarks] = QuranBookmarks.encode(QuranBookmarks.add(QuranBookmarks.decode(it[K.quranMarks]), b)) }
+    suspend fun removeQuranBookmark(b: QuranBookmark) = ds.edit { it[K.quranMarks] = QuranBookmarks.encode(QuranBookmarks.remove(QuranBookmarks.decode(it[K.quranMarks]), b)) }
+
+    /** Saved ayah ranges (Scroll view, oldest first); separate key from the saved pages. */
+    val quranRanges: Flow<List<AyahRangeBookmark>> = ds.data.map { AyahRanges.decode(it[K.quranRanges]) }
+    suspend fun addQuranRange(b: AyahRangeBookmark) = ds.edit { it[K.quranRanges] = AyahRanges.encode(AyahRanges.add(AyahRanges.decode(it[K.quranRanges]), b)) }
+    suspend fun removeQuranRange(b: AyahRangeBookmark) = ds.edit { it[K.quranRanges] = AyahRanges.encode(AyahRanges.remove(AyahRanges.decode(it[K.quranRanges]), b)) }
 
     suspend fun setQuranLast(surah: Int, ayah: Int) = set(K.quranLast, "$surah:$ayah")
 

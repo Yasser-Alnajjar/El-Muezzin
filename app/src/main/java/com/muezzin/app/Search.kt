@@ -2,7 +2,7 @@ package com.muezzin.app
 
 import android.content.Context
 
-enum class HitKind(val label: String) { AYAH("آية"), DHIKR("ذكر"), SURAH("سورة") }
+enum class HitKind(val label: String) { AYAH("آية"), DHIKR("ذكر"), SURAH("سورة"), RANGE("آيات") }
 
 /**
  * One searchable (and shareable) piece of content: an ayah, a zikr, or a surah.

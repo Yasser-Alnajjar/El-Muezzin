@@ -28,6 +28,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.muezzin.app.AppSettings
 import com.muezzin.app.Health
+import com.muezzin.app.QuranSelection
 import com.muezzin.app.Scheduler
 import com.muezzin.app.Updater
 import com.muezzin.app.Store
@@ -49,6 +50,9 @@ fun App(store: Store, s: AppSettings) {
     // The two searches keep their own text, so it is still there after opening a result and coming back
     var quranQuery by rememberSaveable { mutableStateOf("") }
     var azkarQuery by rememberSaveable { mutableStateOf("") }
+    // The ayahs selected for copy/share. Lives here, not in the reader, so it survives moving to another surah.
+    var quranSel by remember { mutableStateOf<QuranSelection?>(null) }
+    var quranTab by rememberSaveable { mutableIntStateOf(0) } // 0 = المصحف, 1 = المحفوظات
 
     val notifPerm = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
         Scheduler.scheduleAll(ctx, s)
@@ -75,7 +79,7 @@ fun App(store: Store, s: AppSettings) {
         if (now - lastBack < 2000) { (ctx as? android.app.Activity)?.finish(); return@BackHandler }
         lastBack = now
         when {
-            azkarCat?.startsWith("quran:") == true || azkarCat == "qsearch" -> azkarCat = "quran"
+            azkarCat?.startsWith("quran:") == true || azkarCat?.startsWith("qb:") == true || azkarCat == "qsearch" -> azkarCat = "quran"
             azkarCat?.startsWith("sq:") == true -> azkarCat = "qsearch"
             azkarCat?.startsWith("sz:") == true -> azkarCat = "asearch"
             azkarCat == "quran" || azkarCat == "azkar" -> azkarCat = null
@@ -158,7 +162,10 @@ fun App(store: Store, s: AppSettings) {
                     Tab.AZKAR -> azkarCat.let { c ->
                         when {
                             c == null -> ReadingHome(store, onQuran = { azkarCat = "quran" }, onAzkar = { azkarCat = "azkar" })
-                            c == "quran" -> QuranHome(store, onSearch = { azkarCat = "qsearch" }) { azkarCat = "quran:$it" }
+                            c == "quran" -> QuranHome(
+                                store, quranTab, { quranTab = it }, onSearch = { azkarCat = "qsearch" },
+                                onOpen = { azkarCat = "quran:$it" }, onOpenPage = { sn, an -> azkarCat = "qb:$sn:$an" }
+                            )
                             c == "azkar" -> AzkarList(store, onSearch = { azkarCat = "asearch" }) { azkarCat = it }
                             c == "qsearch" -> QuranSearchScreen(
                                 quranQuery, { quranQuery = it },
@@ -169,15 +176,20 @@ fun App(store: Store, s: AppSettings) {
                             // Opened from a search result: the same readers, but "back" returns to that search
                             c.startsWith("sq:") -> {
                                 val n = c.removePrefix("sq:").toInt()
-                                key(n) { QuranReader(n, store, s.fontScale, onOpen = { azkarCat = "sq:$it" }, back = { azkarCat = "qsearch" }) }
+                                key(n) { QuranReader(n, store, s.fontScale, incoming = quranSel, onSelection = { quranSel = it }, onOpen = { azkarCat = "sq:$it" }, back = { azkarCat = "qsearch" }) }
                             }
                             c.startsWith("sz:") -> {
                                 val (id, i) = c.removePrefix("sz:").split(":")
                                 key(c) { AzkarReader(id, store, s.fontScale, startAt = i.toInt()) { azkarCat = "asearch" } }
                             }
+                            // Opened from the saved pages: starts at the first ayah of that page, without touching the last-read place
+                            c.startsWith("qb:") -> {
+                                val (n, a) = c.removePrefix("qb:").split(":").map { it.toInt() }
+                                key(c) { QuranReader(n, store, s.fontScale, incoming = quranSel, onSelection = { quranSel = it }, onOpen = { azkarCat = "quran:$it" }, startAt = a, back = { azkarCat = "quran" }) }
+                            }
                             c.startsWith("quran:") -> {
                                 val n = c.removePrefix("quran:").toInt()
-                                key(n) { QuranReader(n, store, s.fontScale, onOpen = { azkarCat = "quran:$it" }, back = { azkarCat = "quran" }) }
+                                key(n) { QuranReader(n, store, s.fontScale, incoming = quranSel, onSelection = { quranSel = it }, onOpen = { azkarCat = "quran:$it" }, back = { azkarCat = "quran" }) }
                             }
                             else -> AzkarReader(c, store, s.fontScale) { azkarCat = "azkar" }
                         }
