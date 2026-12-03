@@ -1,5 +1,13 @@
 <resources>
+    <!-- Launch (system splash / window) backgrounds: must equal the app palette bg for each theme and mode (ui/Theme.kt) -->
+    <color name="splash_night_light">#F4F5FC</color>
+    <color name="splash_night_dark">#0A0F2E</color>
+    <color name="splash_sand_light">#F3EBDD</color>
+    <color name="splash_sand_dark">#15100C</color>
+    <color name="splash_emerald_light">#FAF7EE</color>
+    <color name="splash_emerald_dark">#0C352C</color>
+    <!-- "System" variants: follow the device appearance -->
+    <color name="splash_bg">#F4F5FC</color>
     <color name="splash_bg_sand">#F3EBDD</color>
-    <color name="splash_bg_emerald">#0C352C</color>
-    <color name="splash_bg">#0A0F2E</color>
+    <color name="splash_bg_emerald">#FAF7EE</color>
 </resources>

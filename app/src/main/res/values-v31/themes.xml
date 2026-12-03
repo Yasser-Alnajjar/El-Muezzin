@@ -11,4 +11,28 @@
         <item name="android:windowBackground">@color/splash_bg_emerald</item>
         <item name="android:windowSplashScreenBackground">@color/splash_bg_emerald</item>
     </style>
+    <style name="Theme.Muezzin.NightLight" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/splash_night_light</item>
+        <item name="android:windowSplashScreenBackground">@color/splash_night_light</item>
+    </style>
+    <style name="Theme.Muezzin.NightDark" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/splash_night_dark</item>
+        <item name="android:windowSplashScreenBackground">@color/splash_night_dark</item>
+    </style>
+    <style name="Theme.Muezzin.SandLight" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/splash_sand_light</item>
+        <item name="android:windowSplashScreenBackground">@color/splash_sand_light</item>
+    </style>
+    <style name="Theme.Muezzin.SandDark" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/splash_sand_dark</item>
+        <item name="android:windowSplashScreenBackground">@color/splash_sand_dark</item>
+    </style>
+    <style name="Theme.Muezzin.EmeraldLight" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/splash_emerald_light</item>
+        <item name="android:windowSplashScreenBackground">@color/splash_emerald_light</item>
+    </style>
+    <style name="Theme.Muezzin.EmeraldDark" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/splash_emerald_dark</item>
+        <item name="android:windowSplashScreenBackground">@color/splash_emerald_dark</item>
+    </style>
 </resources>

@@ -105,7 +105,7 @@ object Notifier {
     }
 
     private fun openApp(ctx: Context) = PendingIntent.getActivity(
-        ctx, 0, Intent(ctx, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE
+        ctx, 0, Intent(ctx, LauncherIcon.activityClass(ctx)), PendingIntent.FLAG_IMMUTABLE
     )
 
     private fun base(ctx: Context, ch: String) = NotificationCompat.Builder(ctx, ch)
@@ -152,7 +152,7 @@ object Notifier {
             .setContentText("الإصدار ${Fmt.ar(version)} متاح، اضغط للتحديث")
             .setAutoCancel(true)
             .setContentIntent(PendingIntent.getActivity(
-                ctx, 303, Intent(ctx, MainActivity::class.java)
+                ctx, 303, Intent(ctx, LauncherIcon.activityClass(ctx))
                     // A distinct action + singleTop/clearTop so a running app gets onNewIntent (the extra is otherwise dropped)
                     .setAction(MainActivity.ACTION_OPEN_UPDATES)
                     .putExtra(MainActivity.EXTRA_OPEN_UPDATES, true)

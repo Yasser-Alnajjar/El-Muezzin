@@ -13,8 +13,8 @@ android {
         minSdk = 26
         targetSdk = 36
         // Set by the GitHub workflow from the release tag (vX.Y.Z); local builds use these defaults
-        versionCode = (System.getenv("VERSION_CODE") ?: "1").toInt()
-        versionName = System.getenv("VERSION_NAME") ?: "1.0.0"
+        versionCode = (System.getenv("VERSION_CODE") ?: "28").toInt()
+        versionName = System.getenv("VERSION_NAME") ?: "1.0.28"
     }
 
     // Signing uses a fixed key from GitHub Secrets (environment variables); without them the build is signed with the debug key.

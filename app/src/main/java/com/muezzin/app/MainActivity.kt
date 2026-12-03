@@ -20,10 +20,18 @@ import com.muezzin.app.ui.App
 import com.muezzin.app.ui.MuezzinTheme
 import com.muezzin.app.ui.isDark
 
-class MainActivity : ComponentActivity() {
+open class MainActivity : ComponentActivity() {
     companion object {
         const val EXTRA_OPEN_UPDATES = "open_updates"
         const val ACTION_OPEN_UPDATES = "com.muezzin.app.OPEN_UPDATES"
+    }
+
+    // Switching launcher entries can close the running task on some launchers, so it is applied when the app leaves the foreground
+    private var pendingLauncher: Pair<ColorTheme, Boolean?>? = null
+
+    override fun onStop() {
+        super.onStop()
+        pendingLauncher?.let { (theme, dark) -> LauncherIcon.apply(this, theme, dark) }
     }
 
     override fun onNewIntent(intent: android.content.Intent) {
@@ -49,7 +57,11 @@ class MainActivity : ComponentActivity() {
                     isAppearanceLightNavigationBars = !dark
                 }
             }
-            LaunchedEffect(s.colorTheme) { LauncherIcon.apply(this@MainActivity, s.colorTheme) }
+            // Follows the device appearance only in plain "System" mode; otherwise the launch splash is pinned to the resolved light/dark
+            val followSystem = !s.autoTheme && s.theme == ThemeMode.SYSTEM
+            LaunchedEffect(s.colorTheme, followSystem, dark) {
+                pendingLauncher = s.colorTheme to (if (followSystem) null else dark)
+            }
             MuezzinTheme(dark, s.colorTheme, s.fontScale) {
                 // The intro overlay shows once per app launch (not repeated on screen rotation)
                 var showIntro by rememberSaveable { mutableStateOf(savedInstanceState == null) }
@@ -61,3 +73,13 @@ class MainActivity : ComponentActivity() {
         }
     }
 }
+
+// Same activity with a theme whose splash/window background matches a color theme and appearance (see LauncherIcon).
+class MainActivitySand : MainActivity()
+class MainActivityEmerald : MainActivity()
+class MainActivityNightLight : MainActivity()
+class MainActivityNightDark : MainActivity()
+class MainActivitySandLight : MainActivity()
+class MainActivitySandDark : MainActivity()
+class MainActivityEmeraldLight : MainActivity()
+class MainActivityEmeraldDark : MainActivity()

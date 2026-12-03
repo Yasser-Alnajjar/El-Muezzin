@@ -47,7 +47,7 @@ object Scheduler {
     fun exact(ctx: Context, at: Long, pi: PendingIntent) {
         val am = ctx.getSystemService(AlarmManager::class.java)
         val open = PendingIntent.getActivity(
-            ctx, 100, Intent(ctx, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE
+            ctx, 100, Intent(ctx, LauncherIcon.activityClass(ctx)), PendingIntent.FLAG_IMMUTABLE
         )
         alarmClock(am, at, open, pi)
     }
@@ -73,7 +73,7 @@ object Scheduler {
         val now = System.currentTimeMillis()
         val today = LocalDate.now()
         val open = PendingIntent.getActivity(
-            ctx, 100, Intent(ctx, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE
+            ctx, 100, Intent(ctx, LauncherIcon.activityClass(ctx)), PendingIntent.FLAG_IMMUTABLE
         )
 
         Health.checkMissed(ctx)

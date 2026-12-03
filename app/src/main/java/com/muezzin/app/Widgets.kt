@@ -72,7 +72,7 @@ object Widgets {
     }
 
     private fun open(ctx: Context) = PendingIntent.getActivity(
-        ctx, 0, Intent(ctx, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE
+        ctx, 0, Intent(ctx, LauncherIcon.activityClass(ctx)), PendingIntent.FLAG_IMMUTABLE
     )
 
     private fun RemoteViews.countdown(id: Int, target: Long, format: String? = null) {
