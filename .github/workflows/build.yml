@@ -19,7 +19,7 @@ jobs:
           java-version: 17
       - uses: gradle/actions/setup-gradle@v4
 
-      # The version comes from the tag: v1.0.23 -> versionName 1.0.23, versionCode 23 (the last number must always increase,
+      # The version comes from the tag: v1.0.23 -> versionName 1.0.23, versionCode 23; v1.1.0 -> versionCode 10100 (the code must always increase,
       # because the in-app updater compares it with the installed versionCode).
       - name: Resolve version
         run: |
@@ -28,7 +28,11 @@ jobs:
           fi
           V="${GITHUB_REF_NAME#v}"
           echo "VERSION_NAME=$V" >> "$GITHUB_ENV"
-          echo "VERSION_CODE=${V##*.}" >> "$GITHUB_ENV"
+          IFS=. read -r MAJ MIN PAT <<< "$V"
+          # 1.0.x keeps the old rule (code = last number, up to 29+). From 1.1.0 on: major*10000 + minor*100 + patch (1.1.0 -> 10100),
+          # so the code keeps increasing even when the last number resets to 0.
+          if [ "$MAJ" = 1 ] && [ "$MIN" = 0 ]; then CODE=$PAT; else CODE=$((MAJ*10000 + MIN*100 + PAT)); fi
+          echo "VERSION_CODE=$CODE" >> "$GITHUB_ENV"
 
       - name: Decode signing key
         env:

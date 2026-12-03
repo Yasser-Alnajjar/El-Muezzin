@@ -46,6 +46,8 @@ android {
     kotlinOptions { jvmTarget = "17" }
     buildFeatures { compose = true }
     bundle { language { enableSplit = false } }
+    // The release notes (note-X-Y-Zv.md in the root release-notes/ dir) are bundled as assets so they work offline
+    sourceSets.getByName("main").assets.srcDir("../release-notes")
     androidResources { noCompress += listOf("mp3", "ogg", "m4a") }
 }
 
