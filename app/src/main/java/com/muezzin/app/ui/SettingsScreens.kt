@@ -91,7 +91,7 @@ fun SettingsHub(s: AppSettings, open: (Page) -> Unit) {
             NavRow(Icons.Filled.Download, "التحديثات",
                 upd?.let { "إصدار جديد متاح ${Fmt.ar(it.version)}" } ?: "الإصدار الحالي والتحقق من إصدار أحدث",
                 true, subColor = if (upd != null) P.accentText else P.muted, badge = upd != null) { open(Page.UPDATES) }
-            NavRow(Icons.Filled.Info, "حول", "المؤذن لله، ومعلومات عن المطوّر", true) { open(Page.ABOUT) }
+            NavRow(Icons.Filled.Info, "حول", "المؤذن ومعلومات عن المطوّر", true) { open(Page.ABOUT) }
         }
     }
 }
