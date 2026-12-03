@@ -1,7 +1,9 @@
 package com.muezzin.app.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -9,6 +11,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.*
@@ -24,6 +27,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.muezzin.app.Azkar
 import com.muezzin.app.Fmt
+import com.muezzin.app.AzkarSearch
 import com.muezzin.app.Store
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -38,22 +42,38 @@ private fun iconFor(id: String): ImageVector = when (id) {
     else -> Icons.Filled.VolumeUp
 }
 
-/** First screen: choose an azkar group. */
+/** The Reading page: two separate options, the Quran and the azkar. Each opens its own list, search and reader. */
 @Composable
-fun AzkarHome(store: Store, onQuran: () -> Unit, onOpen: (String) -> Unit) {
+fun ReadingHome(store: Store, onQuran: () -> Unit, onAzkar: () -> Unit) {
     val counts by store.azkarCounts.collectAsState(initial = emptyMap())
+    val last by store.quranLast.collectAsState(initial = null)
+    val total = Azkar.all.sumOf { it.items.size }
+    val done = Azkar.all.sumOf { c -> c.items.indices.count { (counts["${c.id}:$it"] ?: 0) >= c.items[it].count } }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp)) {
-        PageHeader("القراءة", "المصحف الشريف والأذكار")
-        Spacer(Modifier.height(10.dp))
-        val last by store.quranLast.collectAsState(initial = null)
+        PageHeader("القراءة", "اختر ما تريد قراءته")
+        Spacer(Modifier.height(14.dp))
         Panel(padding = PaddingValues(0.dp), gap = 0.dp) {
             NavRow(
-                Icons.Filled.AutoStories, "المصحف الشريف",
-                last?.let { (s, a) -> "تابع من سورة ${com.muezzin.app.SURAHS[s - 1].name} - الآية ${Fmt.ar(a)}" } ?: "١١٤ سورة", false, onClick = onQuran
+                Icons.Filled.AutoStories, "المصحف",
+                last?.let { (s, a) -> "تابع من سورة ${com.muezzin.app.SURAHS[s - 1].name} - الآية ${Fmt.ar(a)}" } ?: "١١٤ سورة، مع البحث والمشاركة", false, onClick = onQuran
+            )
+            NavRow(
+                Icons.Filled.WbSunny, "الأذكار",
+                if (done > 0) "أتممت ${Fmt.ar(done)} من ${Fmt.ar(total)} اليوم" else "الصباح والمساء والصلاة وغيرها، مع البحث والمشاركة", true, onClick = onAzkar
             )
         }
+    }
+}
+
+/** The azkar groups, with the azkar search at the top. */
+@Composable
+fun AzkarList(store: Store, onSearch: () -> Unit, onOpen: (String) -> Unit) {
+    val counts by store.azkarCounts.collectAsState(initial = emptyMap())
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp)) {
+        PageHeader("الأذكار", "اختر مجموعة الأذكار")
+        Spacer(Modifier.height(10.dp))
+        SearchEntry("ابحث في الأذكار", onClick = onSearch)
         Spacer(Modifier.height(14.dp))
-        Text("الأذكار", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = P.accentText, modifier = Modifier.padding(bottom = 8.dp))
         Panel(padding = PaddingValues(0.dp), gap = 0.dp) {
             Azkar.all.forEachIndexed { i, c ->
                 val done = c.items.indices.count { (counts["${c.id}:$it"] ?: 0) >= c.items[it].count }
@@ -72,12 +92,14 @@ fun AzkarHome(store: Store, onQuran: () -> Unit, onOpen: (String) -> Unit) {
     }
 }
 
-/** Reading screen: one zikr at a time; tapping counts and moves on to the next when complete. */
+/** Reading screen: one zikr at a time; tapping counts and moves on to the next when complete; a long press shares it. */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun AzkarReader(catId: String, store: Store, appScale: Float, back: () -> Unit) {
+fun AzkarReader(catId: String, store: Store, appScale: Float, startAt: Int? = null, back: () -> Unit) {
     val cat = remember(catId) { Azkar.byId(catId) }
     val items = cat.items
     val scope = rememberCoroutineScope()
+    val share = rememberShareAction()
     val saved by store.azkarCounts.collectAsState(initial = null)
     val textSize by store.azkarTextSize.collectAsState(initial = com.muezzin.app.AZKAR_SIZE_DEFAULT)
     val local = remember(catId) { mutableStateMapOf<Int, Int>() }
@@ -92,7 +114,7 @@ fun AzkarReader(catId: String, store: Store, appScale: Float, back: () -> Unit) 
         if (seeded) return@LaunchedEffect
         items.indices.forEach { i -> local[i] = m["$catId:$i"] ?: 0 }
         val first = items.indices.firstOrNull { local[it]!! < items[it].count }
-        if (first == null) idx = 0 else idx = first
+        idx = if (startAt != null) startAt.coerceIn(items.indices) else first ?: 0
         seeded = true
     }
     if (!seeded) return
@@ -170,6 +192,10 @@ fun AzkarReader(catId: String, store: Store, appScale: Float, back: () -> Unit) 
                 cat.name, Modifier.weight(1f), textAlign = TextAlign.Center,
                 fontSize = 18.sp, fontWeight = FontWeight.Bold, color = P.accentText
             )
+            Box(
+                Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).clickable(onClickLabel = "مشاركة") { share(AzkarSearch.dhikrItem(cat, idx)) },
+                contentAlignment = Alignment.Center
+            ) { Icon(Icons.Filled.Share, "مشاركة", Modifier.size(20.dp), tint = P.accentText) }
             SizeButton("أ−", "تصغير الخط", textSize > com.muezzin.app.AZKAR_SIZE_MIN) { scope.launch { store.setAzkarTextSize(textSize - 2) } }
             SizeButton("أ+", "تكبير الخط", textSize < com.muezzin.app.AZKAR_SIZE_MAX) { scope.launch { store.setAzkarTextSize(textSize + 2) } }
             Text(
@@ -186,7 +212,10 @@ fun AzkarReader(catId: String, store: Store, appScale: Float, back: () -> Unit) 
 
         Column(
             Modifier.weight(1f).fillMaxWidth()
-                .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { tap() }
+                .combinedClickable(
+                    interactionSource = remember { MutableInteractionSource() }, indication = null,
+                    onLongClickLabel = "مشاركة", onLongClick = { share(AzkarSearch.dhikrItem(cat, idx)) }, onClick = { tap() }
+                )
                 .verticalScroll(scroll).padding(vertical = 20.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center

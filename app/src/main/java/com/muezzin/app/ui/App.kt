@@ -31,6 +31,7 @@ import com.muezzin.app.Health
 import com.muezzin.app.Scheduler
 import com.muezzin.app.Updater
 import com.muezzin.app.Store
+import kotlinx.coroutines.launch
 
 enum class Tab(val label: String) { TIMES("المواقيت"), AZKAR("القراءة"), QIBLA("القبلة"), CALENDAR("التقويم"), SETTINGS("الإعدادات") }
 
@@ -45,6 +46,9 @@ fun App(store: Store, s: AppSettings) {
     var pageStack by rememberSaveable { mutableStateOf(intArrayOf()) }
     val page: Page? = pageStack.lastOrNull()?.let { Page.values()[it] }
     var azkarCat by rememberSaveable { mutableStateOf<String?>(null) }
+    // The two searches keep their own text, so it is still there after opening a result and coming back
+    var quranQuery by rememberSaveable { mutableStateOf("") }
+    var azkarQuery by rememberSaveable { mutableStateOf("") }
 
     val notifPerm = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
         Scheduler.scheduleAll(ctx, s)
@@ -65,13 +69,17 @@ fun App(store: Store, s: AppSettings) {
     // Back button: goes back one step inside sub-pages. On any main tab it shows a "press twice to exit" hint.
     // Two presses in a row (within two seconds) anywhere exit the app.
     var lastBack by remember { mutableLongStateOf(0L) }
+    val scope = rememberCoroutineScope()
     BackHandler {
         val now = android.os.SystemClock.elapsedRealtime()
         if (now - lastBack < 2000) { (ctx as? android.app.Activity)?.finish(); return@BackHandler }
         lastBack = now
         when {
-            azkarCat?.startsWith("quran:") == true -> azkarCat = "quran"
-            azkarCat != null -> azkarCat = null
+            azkarCat?.startsWith("quran:") == true || azkarCat == "qsearch" -> azkarCat = "quran"
+            azkarCat?.startsWith("sq:") == true -> azkarCat = "qsearch"
+            azkarCat?.startsWith("sz:") == true -> azkarCat = "asearch"
+            azkarCat == "quran" || azkarCat == "azkar" -> azkarCat = null
+            azkarCat != null -> azkarCat = "azkar" // an azkar reader or the azkar search
             pageStack.isNotEmpty() -> pageStack = pageStack.copyOf(pageStack.size - 1)
             else -> android.widget.Toast.makeText(ctx, "اضغط مرتين للخروج", android.widget.Toast.LENGTH_SHORT).show()
         }
@@ -87,7 +95,7 @@ fun App(store: Store, s: AppSettings) {
     val resume = rememberResumeTick()
     val issues = remember(resume, s) { Health.blocking(ctx) }
     val back: () -> Unit = { pageStack = pageStack.copyOf(maxOf(pageStack.size - 1, 0)) }
-    val showNav = (page == null && (azkarCat == null || azkarCat == "quran")) || page == Page.RAMADAN
+    val showNav = (page == null && (azkarCat == null || azkarCat == "quran" || azkarCat == "azkar")) || page == Page.RAMADAN
 
     Scaffold(
         containerColor = P.bg,
@@ -149,13 +157,29 @@ fun App(store: Store, s: AppSettings) {
                     Tab.TIMES -> TimesScreen(s, store, open)
                     Tab.AZKAR -> azkarCat.let { c ->
                         when {
-                            c == null -> AzkarHome(store, onQuran = { azkarCat = "quran" }) { azkarCat = it }
-                            c == "quran" -> QuranHome(store) { azkarCat = "quran:$it" }
+                            c == null -> ReadingHome(store, onQuran = { azkarCat = "quran" }, onAzkar = { azkarCat = "azkar" })
+                            c == "quran" -> QuranHome(store, onSearch = { azkarCat = "qsearch" }) { azkarCat = "quran:$it" }
+                            c == "azkar" -> AzkarList(store, onSearch = { azkarCat = "asearch" }) { azkarCat = it }
+                            c == "qsearch" -> QuranSearchScreen(
+                                quranQuery, { quranQuery = it },
+                                onOpen = { sn, an -> scope.launch { store.setQuranLast(sn, an); azkarCat = "sq:$sn" } },
+                                back = { azkarCat = "quran" }
+                            )
+                            c == "asearch" -> AzkarSearchScreen(azkarQuery, { azkarQuery = it }, onOpen = { id, i -> azkarCat = "sz:$id:$i" }, back = { azkarCat = "azkar" })
+                            // Opened from a search result: the same readers, but "back" returns to that search
+                            c.startsWith("sq:") -> {
+                                val n = c.removePrefix("sq:").toInt()
+                                key(n) { QuranReader(n, store, s.fontScale, onOpen = { azkarCat = "sq:$it" }, back = { azkarCat = "qsearch" }) }
+                            }
+                            c.startsWith("sz:") -> {
+                                val (id, i) = c.removePrefix("sz:").split(":")
+                                key(c) { AzkarReader(id, store, s.fontScale, startAt = i.toInt()) { azkarCat = "asearch" } }
+                            }
                             c.startsWith("quran:") -> {
                                 val n = c.removePrefix("quran:").toInt()
                                 key(n) { QuranReader(n, store, s.fontScale, onOpen = { azkarCat = "quran:$it" }, back = { azkarCat = "quran" }) }
                             }
-                            else -> AzkarReader(c, store, s.fontScale) { azkarCat = null }
+                            else -> AzkarReader(c, store, s.fontScale) { azkarCat = "azkar" }
                         }
                     }
                     Tab.QIBLA -> QiblaScreen(s)

@@ -35,6 +35,15 @@
             </intent-filter>
         </activity>
 
+        <!-- Lets the share sheet read the generated share image -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.share"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/share_paths" />
+        </provider>
+
         <service
             android:name=".AdhanService"
             android:exported="false"

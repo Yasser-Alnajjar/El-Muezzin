@@ -3,6 +3,9 @@ package com.muezzin.app.ui
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -39,6 +42,7 @@ import com.muezzin.app.Ayah
 import com.muezzin.app.Fmt
 import com.muezzin.app.JUZ_NAMES
 import com.muezzin.app.Quran
+import com.muezzin.app.QuranSearch
 import com.muezzin.app.SURAHS
 import com.muezzin.app.surahPageCount
 import com.muezzin.app.Store
@@ -50,11 +54,13 @@ private const val BASMALA = "بِسۡمِ ٱللَّهِ ٱلرَّحۡمَٰن�
 
 /** First Quran screen: all 114 surahs, plus a "continue reading" card. */
 @Composable
-fun QuranHome(store: Store, onOpen: (Int) -> Unit) {
+fun QuranHome(store: Store, onSearch: () -> Unit, onOpen: (Int) -> Unit) {
     val last by store.quranLast.collectAsState(initial = null)
     Column(Modifier.fillMaxSize().padding(horizontal = 20.dp)) {
         Box(Modifier.padding(top = 20.dp)) { PageHeader("المصحف الشريف", "اختر السورة التي تريد قراءتها") }
         Spacer(Modifier.height(10.dp))
+        SearchEntry("ابحث في القرآن الكريم", onClick = onSearch)
+        Spacer(Modifier.height(12.dp))
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 20.dp)) {
             last?.let { (sn, an) ->
                 item {
@@ -147,6 +153,17 @@ private fun paginate(weights: List<Int>, pages: Int): List<IntRange> {
     return out.reversed()
 }
 
+/** Long press on the text finds the ayah under the finger (from where each ayah starts in the text) and hands its index to [onAyah]. */
+private fun Modifier.onAyahLongPress(key: Any, layout: () -> TextLayoutResult?, starts: List<Int>, onAyah: (Int) -> Unit): Modifier =
+    pointerInput(key) {
+        detectTapGestures(onLongPress = { pos ->
+            val l = layout() ?: return@detectTapGestures
+            val off = l.getOffsetForPosition(pos)
+            if (starts.isEmpty() || off < starts[0]) return@detectTapGestures // the surah title, not an ayah
+            onAyah(starts.binarySearch(off).let { if (it >= 0) it else -it - 2 }.coerceIn(0, starts.lastIndex))
+        })
+    }
+
 /** Surah reader: swipe between pages. The text size can be changed and the place is remembered. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -156,6 +173,7 @@ fun QuranReader(surahNo: Int, store: Store, appScale: Float, onOpen: (Int) -> Un
     val data = remember(surahNo) { Quran.load(ctx, surah) }
     val size by store.quranTextSize.collectAsState(initial = com.muezzin.app.QURAN_SIZE_DEFAULT)
     val scope = rememberCoroutineScope()
+    val share = rememberShareAction()
     val scrollMode by store.quranScroll.collectAsState(initial = true)
     var startAyah by remember(surahNo) { mutableStateOf<Int?>(null) }
     LaunchedEffect(surahNo) { startAyah = store.quranLast.first()?.takeIf { it.first == surahNo }?.second ?: 1 }
@@ -186,6 +204,9 @@ fun QuranReader(surahNo: Int, store: Store, appScale: Float, onOpen: (Int) -> Un
             // Juz at the top right (start in RTL), outside the text
             Text("الجزء ${JUZ_NAMES[juz - 1]}", fontSize = 13.sp, color = P.accentText, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
             Text("سورة ${surah.name}", fontSize = 13.sp, color = P.muted)
+            TextButton(onClick = { QuranSearch.ayahItem(data, curAyah)?.let(share) }) {
+                Text("مشاركة", fontSize = 13.sp, color = P.accentText, fontWeight = FontWeight.Bold)
+            }
             TextButton(onClick = { scope.launch { store.setQuranScroll(!scrollMode) } }) {
                 Text(if (scrollMode) "قلب الصفحات" else "تمرير", fontSize = 13.sp, color = P.accentText, fontWeight = FontWeight.Bold)
             }
@@ -217,8 +238,17 @@ fun QuranReader(surahNo: Int, store: Store, appScale: Float, onOpen: (Int) -> Un
                     }
                     HorizontalPager(state = pager, modifier = Modifier.fillMaxSize(), key = { it }) { i ->
                         val r = pages[i]
+                        val starts = remember(i, sz, numC, markC, sajdaC, titleC, mutedC) { ArrayList<Int>() }
+                        val txt = remember(i, sz, numC, markC, sajdaC, titleC, mutedC) {
+                            starts.clear()
+                            pageText(data, data.ayahs.subList(r.first, r.last + 1), i == 0, sz, numC, markC, sajdaC, titleC, mutedC, starts)
+                        }
+                        var lay by remember(txt) { mutableStateOf<TextLayoutResult?>(null) }
                         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = padH, vertical = padV)) {
-                            Text(pageText(data, data.ayahs.subList(r.first, r.last + 1), i == 0, sz, numC, markC, sajdaC, titleC, mutedC), style = style)
+                            Text(
+                                txt, style = style, onTextLayout = { lay = it },
+                                modifier = Modifier.onAyahLongPress(txt, { lay }, starts) { k -> QuranSearch.ayahItem(data, data.ayahs[r.first + k].num)?.let(share) }
+                            )
                         }
                     }
                 } else {
@@ -253,7 +283,10 @@ fun QuranReader(surahNo: Int, store: Store, appScale: Float, onOpen: (Int) -> Un
                         }
                     }
                     Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(horizontal = padH, vertical = padV)) {
-                        Text(full, style = style, onTextLayout = { layout = it })
+                        Text(
+                            full, style = style, onTextLayout = { layout = it },
+                            modifier = Modifier.onAyahLongPress(full, { layout }, starts) { k -> QuranSearch.ayahItem(data, data.ayahs[k].num)?.let(share) }
+                        )
                     }
                 }
             }

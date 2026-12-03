@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<paths>
+    <!-- Share images are written here (cache/share) and handed to the share sheet; the system may clear them at any time -->
+    <cache-path name="share" path="share/" />
+</paths>
