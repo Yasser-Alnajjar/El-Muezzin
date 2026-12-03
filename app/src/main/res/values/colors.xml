@@ -1,3 +1,5 @@
 <resources>
+    <color name="splash_bg_sand">#F3EBDD</color>
+    <color name="splash_bg_emerald">#0C352C</color>
     <color name="splash_bg">#0A0F2E</color>
 </resources>

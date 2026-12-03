@@ -5,6 +5,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.Box
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -48,6 +49,7 @@ class MainActivity : ComponentActivity() {
                     isAppearanceLightNavigationBars = !dark
                 }
             }
+            LaunchedEffect(s.colorTheme) { LauncherIcon.apply(this@MainActivity, s.colorTheme) }
             MuezzinTheme(dark, s.colorTheme, s.fontScale) {
                 // The intro overlay shows once per app launch (not repeated on screen rotation)
                 var showIntro by rememberSaveable { mutableStateOf(savedInstanceState == null) }

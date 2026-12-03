@@ -3,4 +3,12 @@
         <item name="android:windowBackground">@color/splash_bg</item>
         <item name="android:windowSplashScreenBackground">@color/splash_bg</item>
     </style>
+    <style name="Theme.Muezzin.Sand" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/splash_bg_sand</item>
+        <item name="android:windowSplashScreenBackground">@color/splash_bg_sand</item>
+    </style>
+    <style name="Theme.Muezzin.Emerald" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/splash_bg_emerald</item>
+        <item name="android:windowSplashScreenBackground">@color/splash_bg_emerald</item>
+    </style>
 </resources>
