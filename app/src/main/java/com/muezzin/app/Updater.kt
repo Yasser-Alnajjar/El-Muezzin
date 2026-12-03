@@ -91,7 +91,7 @@ object Updater {
     private fun fetchNewer(ctx: Context): State.Available? {
         val json = JSONObject(httpGet(LATEST_URL))
         val tag = json.getString("tag_name")                      // e.g. v1.0.57
-        val code = tag.substringAfterLast('.').toIntOrNull() ?: 0 // the run number = versionCode
+        val code = codeFromTag(tag)
         val assets = json.getJSONArray("assets")
         var apk: JSONObject? = null
         for (i in 0 until assets.length()) {
@@ -101,6 +101,13 @@ object Updater {
         return if (code > currentCode(ctx) && apk != null)
             State.Available(tag.removePrefix("v"), code, apk.getString("browser_download_url"), apk.optLong("size"))
         else null
+    }
+
+    /** v1.0.57 -> 57, v1.1.0 -> 10100: the same rule the build workflow uses for versionCode. */
+    internal fun codeFromTag(tag: String): Int {
+        val parts = tag.removePrefix("v").split('.').map { it.toIntOrNull() ?: return 0 }
+        if (parts.size != 3) return 0
+        return Changelog.codeFor(parts[0], parts[1], parts[2])
     }
 
     private fun remember(ctx: Context, a: State.Available?) {
