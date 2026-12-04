@@ -28,6 +28,10 @@ data class QuranSelection(val anchor: AyahRef, val end: AyahRef) {
 
     val count: Int get() = segments().sumOf { it.third - it.second + 1 }
 
+    /** Every selected ayah that exists in the text, in Quran order. */
+    fun refs(ayahsOf: (Int) -> List<Ayah>): List<AyahRef> =
+        segments().flatMap { (s, from, to) -> ayahsOf(s).filter { it.num in from..to }.map { AyahRef(s, it.num) } }
+
     /** e.g. "سورة البقرة: الآيات ١ - ٢٠", or "من سورة الفاتحة آية ٧ إلى سورة البقرة آية ٣". */
     fun label(): String {
         val a = lo; val b = hi

@@ -281,11 +281,23 @@ private fun paginate(weights: List<Int>, pages: Int): List<IntRange> {
 }
 
 /** The share item for one page: all its ayahs in order, exactly as stored, with their numbers. The page number is deliberately not shown. */
-internal fun pageShareItem(data: SurahText, page: IntRange, pageNo: Int, pageCount: Int): com.muezzin.app.SearchItem {
-    val first = data.ayahs[page.first].num; val last = data.ayahs[page.last].num
-    val sel = QuranSelection(AyahRef(data.surah.n, first), AyahRef(data.surah.n, last))
-    return sel.item { data.ayahs }.copy(title = "سورة ${data.surah.name}", source = "الآيات ${Fmt.ar(first)} - ${Fmt.ar(last)}")
-}
+internal fun pageShareItem(data: SurahText, page: IntRange, pageNo: Int, pageCount: Int): com.muezzin.app.SearchItem =
+    pagePartItem(data, pageSelection(data, page), 0, 1)
+
+/** The page as a selection of its ayahs. */
+internal fun pageSelection(data: SurahText, page: IntRange) =
+    QuranSelection(AyahRef(data.surah.n, data.ayahs[page.first].num), AyahRef(data.surah.n, data.ayahs[page.last].num))
+
+/** One image of a page share ([part] of the page's ayahs); numbered only when the page needs more than one image. */
+internal fun pagePartItem(data: SurahText, part: QuranSelection, index: Int, of: Int): com.muezzin.app.SearchItem =
+    part.item { data.ayahs }.copy(
+        title = "سورة ${data.surah.name}",
+        source = "الآيات ${Fmt.ar(part.lo.ayah)} - ${Fmt.ar(part.hi.ayah)}" + Share.partSuffix(index, of)
+    )
+
+/** One image of a selection share; numbered only when the selection needs more than one image. */
+internal fun selectionPartItem(part: QuranSelection, index: Int, of: Int, ayahsOf: (Int) -> List<Ayah>): com.muezzin.app.SearchItem =
+    part.item(ayahsOf).let { it.copy(source = it.source + Share.partSuffix(index, of)) }
 
 /** The pages of a surah, as ayah index ranges. The same for everyone: it depends only on the text, never on the screen or font. */
 internal fun quranPages(data: SurahText): List<IntRange> {
@@ -416,8 +428,11 @@ fun QuranReader(surahNo: Int, store: Store, appScale: Float, onOpen: (Int) -> Un
                 if (!sharing) scope.launch {
                     sharing = true
                     try {
-                        val item = withContext(Dispatchers.Default) { selection.item { Quran.load(ctx, SURAHS[it - 1]).ayahs } }
-                        if (Share.shareImage(ctx, item, shareSt) == ShareOutcome.FAILED)
+                        val ayahsOf = { n: Int -> Quran.load(ctx, SURAHS[n - 1]).ayahs }
+                        val outcome = Share.shareImages(ctx, shareSt) {
+                            Share.quranParts(selection, ayahsOf, shareSt) { part, i, of -> selectionPartItem(part, i, of, ayahsOf) }
+                        }
+                        if (outcome == ShareOutcome.FAILED)
                             android.widget.Toast.makeText(ctx, "تعذّرت مشاركة الصورة", android.widget.Toast.LENGTH_SHORT).show()
                     } finally { sharing = false }
                 }
@@ -435,8 +450,11 @@ fun QuranReader(surahNo: Int, store: Store, appScale: Float, onOpen: (Int) -> Un
                     sharing = true
                     try {
                         val i = (if (scrollMode) allPages.indexOfFirst { data.ayahs[it.last].num >= curAyah } else pageNo).coerceIn(0, allPages.lastIndex)
-                        val item = withContext(Dispatchers.Default) { pageShareItem(data, allPages[i], i + 1, allPages.size) }
-                        if (Share.shareImage(ctx, item, shareSt) == ShareOutcome.FAILED)
+                        val page = allPages[i]
+                        val outcome = Share.shareImages(ctx, shareSt) {
+                            Share.quranParts(pageSelection(data, page), { data.ayahs }, shareSt) { part, k, of -> pagePartItem(data, part, k, of) }
+                        }
+                        if (outcome == ShareOutcome.FAILED)
                             android.widget.Toast.makeText(ctx, "تعذّرت مشاركة الصورة", android.widget.Toast.LENGTH_SHORT).show()
                     } finally { sharing = false }
                 }
