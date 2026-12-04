@@ -45,9 +45,9 @@ class AlarmReceiver : BroadcastReceiver() {
             }
             ACTION_QUIET -> {
                 ctx.stopService(Intent(ctx, AdhanService::class.java))
-                Quiet.start(ctx); return
+                QuietService.start(ctx); return
             }
-            ACTION_QUIET_END -> { Quiet.restore(ctx); return }
+            ACTION_QUIET_END -> { QuietService.end(ctx); return }
             ACTION_KAHF_SNOOZE -> {
                 ctx.getSystemService(NotificationManager::class.java).cancel(Notifier.ID_KAHF)
                 Scheduler.snoozeKahf(ctx); return

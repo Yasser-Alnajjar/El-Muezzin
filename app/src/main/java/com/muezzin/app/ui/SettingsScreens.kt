@@ -200,16 +200,18 @@ fun AdhanPage(s: AppSettings, store: Store, back: () -> Unit, open: (Page) -> Un
                 scope.launch { store.set(Store.K.fadeIn, it) }
             }
         }
-        // The "Silent for 30 minutes" notification button needs Do Not Disturb access; we track its state every second
+        // The "Silent" notification button needs Do Not Disturb access; we track its state every second
         var tick by remember { mutableIntStateOf(0) }
         LaunchedEffect(Unit) { while (true) { kotlinx.coroutines.delay(1000); tick++ } }
         val quietOk = remember(tick) { com.muezzin.app.Quiet.granted(ctx) }
+        var quietMinutes by remember { mutableIntStateOf(com.muezzin.app.Quiet.minutes(ctx)) }
         Panel(radius = 18.dp, padding = PaddingValues(14.dp), gap = 8.dp) {
             Text("كتم الموبايل في المسجد", fontSize = 16.sp, fontWeight = FontWeight.Bold)
             Text(
-                "يظهر في إشعار الأذان والتذكير زر \"صامت ${Fmt.ar(com.muezzin.app.Quiet.MINUTES)} دقيقة\"، ويرجع الصوت تلقائياً بعدها.",
+                "يظهر في إشعار الأذان والتذكير زر \"صامت ${com.muezzin.app.Quiet.label(quietMinutes)}\"، ويرجع الصوت تلقائياً بعدها.",
                 fontSize = 13.sp, color = P.muted
             )
+            QuietDuration(quietMinutes) { com.muezzin.app.Quiet.setMinutes(ctx, it); quietMinutes = com.muezzin.app.Quiet.minutes(ctx) }
             if (quietOk) Text("الصلاحية ممنوحة", fontSize = 13.sp, color = P.ok)
             else OutlineButton("السماح بالتحكم في الصوت") {
                 ctx.startActivity(
@@ -633,6 +635,58 @@ private fun BarPreview(s: AppSettings, now: Long) {
 // ---------------- Shared helpers ----------------
 
 /** What "takbir only" does and how to set where it stops; shown only for a takbir-only exception. */
+/** How long the "Silent" button keeps the phone silent: ready-made durations, or hours and minutes of the user's own. */
+@Composable
+private fun QuietDuration(minutes: Int, onSet: (Int) -> Unit) {
+    val presets = com.muezzin.app.Quiet.PRESETS
+    val default = com.muezzin.app.Quiet.DEFAULT_MINUTES
+    val custom = minutes !in presets
+    var editing by remember { mutableStateOf(false) }
+    HorizontalDivider(color = P.line)
+    Text("مدة الصمت", fontSize = 14.sp, fontWeight = FontWeight.Bold)
+    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        presets.forEach { m ->
+            Chip(if (m == 60) "ساعة" else Fmt.ar("$m د"), minutes == m, Modifier.weight(1f).outlineIf(m == default && minutes != m, P.accent, 10.dp)) { onSet(m) }
+        }
+        Chip(if (!custom) "مخصص" else if (minutes < 60) Fmt.ar("$minutes د") else Fmt.short(minutes * 60_000L), custom, Modifier.weight(1.2f)) { editing = true }
+    }
+    if (minutes == default) Text("${com.muezzin.app.Quiet.label(default)}، المدة الافتراضية", fontSize = 12.sp, color = P.muted)
+    else Row(verticalAlignment = Alignment.CenterVertically) {
+        Text("${com.muezzin.app.Quiet.label(minutes)}. الافتراضي ${com.muezzin.app.Quiet.label(default)}", Modifier.weight(1f), fontSize = 12.sp, color = P.accentText)
+        TextButton(onClick = { onSet(default) }) { Text("رجّعها للافتراضي", fontSize = 12.sp, color = P.muted) }
+    }
+    Text("العدّ يبدأ من لحظة الضغط على الزر، وتغيير المدة مش بيأثر على صمت شغّال دلوقتي.", fontSize = 12.sp, color = P.muted)
+    if (editing) QuietCustomDialog(minutes, onSave = { onSet(it); editing = false }, onDismiss = { editing = false })
+}
+
+@Composable
+private fun QuietCustomDialog(minutes: Int, onSave: (Int) -> Unit, onDismiss: () -> Unit) {
+    val min = com.muezzin.app.Quiet.MIN_MINUTES
+    val max = com.muezzin.app.Quiet.MAX_MINUTES
+    var h by remember { mutableIntStateOf(minutes / 60) }
+    var m by remember { mutableIntStateOf(minutes % 60 / 5 * 5) }
+    val total = h * 60 + m
+    val ok = total in min..max
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("مدة صمت مخصصة") },
+        text = {
+            Column {
+                Stepper("ساعات", Fmt.ar(h), onMinus = { if (h > 0) h-- }, onPlus = { if ((h + 1) * 60 + m <= max) h++ })
+                Stepper("دقائق", Fmt.ar(m), onMinus = { if (m >= 5) m -= 5 }, onPlus = { if (m < 55 && total + 5 <= max) m += 5 })
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    if (ok) "الموبايل هيفضل صامت ${com.muezzin.app.Quiet.label(total)}"
+                    else "أقل مدة ${com.muezzin.app.Quiet.label(min)}",
+                    fontSize = 13.sp, color = if (ok) P.accentText else P.danger
+                )
+            }
+        },
+        confirmButton = { TextButton(onClick = { onSave(total) }, enabled = ok) { Text("حفظ") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("إلغاء") } }
+    )
+}
+
 @Composable
 private fun TakbirExplain() {
     Text(

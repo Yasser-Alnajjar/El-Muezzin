@@ -127,22 +127,17 @@ object Notifier {
         )
     )
 
-    /** The "Silent for 30 minutes" button; if Do Not Disturb access is not granted it opens the screen to grant it. */
-    private fun quietAction(ctx: Context) =
-        if (Quiet.granted(ctx)) NotificationCompat.Action(
-            0, "صامت ${Fmt.ar(Quiet.MINUTES)} دقيقة",
-            PendingIntent.getBroadcast(
-                ctx, 410 + 1, Intent(ctx, AlarmReceiver::class.java).setAction(AlarmReceiver.ACTION_QUIET),
-                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
-            )
-        ) else NotificationCompat.Action(
-            0, "السماح بكتم الموبايل",
-            PendingIntent.getActivity(
-                ctx, 412, Intent(android.provider.Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS)
-                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-                PendingIntent.FLAG_IMMUTABLE
-            )
+    /**
+     * The "Silent for <chosen duration>" button. Without Do Not Disturb access it puts the phone on vibrate instead;
+     * it never asks for the access (that is only offered in settings).
+     */
+    private fun quietAction(ctx: Context) = NotificationCompat.Action(
+        0, "صامت ${Quiet.label(Quiet.minutes(ctx))}",
+        PendingIntent.getBroadcast(
+            ctx, 410 + 1, Intent(ctx, AlarmReceiver::class.java).setAction(AlarmReceiver.ACTION_QUIET),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
+    )
 
     /** A new app version is available; tapping opens the Updates page. */
     fun update(ctx: Context, version: String) = post(
@@ -161,6 +156,12 @@ object Notifier {
             ))
             .build()
     )
+
+    /** Shown for the moment QuietService needs to be a foreground service while it changes the ringer. */
+    fun quietWorking(ctx: Context): Notification {
+        ensureChannels(ctx)
+        return base(ctx, CH_QUIET).setContentTitle("كتم الموبايل").setSilent(true).build()
+    }
 
     /** Active silence notification, with a button to cancel it before the time is up. */
     fun quiet(ctx: Context, until: Long) = post(

@@ -130,6 +130,12 @@
             android:exported="false"
             android:foregroundServiceType="mediaPlayback" />
 
+        <!-- Changes the ringer for a moment as a foreground service: newer Android ignores ringer changes from the background -->
+        <service
+            android:name=".QuietService"
+            android:exported="false"
+            android:foregroundServiceType="shortService" />
+
         <receiver android:name=".AlarmReceiver" android:exported="false" />
         <receiver android:name=".InstallResultReceiver" android:exported="false" />
         <service android:name=".UpdateJobService" android:exported="false" android:permission="android.permission.BIND_JOB_SERVICE" />

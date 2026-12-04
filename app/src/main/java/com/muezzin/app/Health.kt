@@ -94,7 +94,7 @@ object Health {
             channelOk = ch == null || (ch.importance >= NotificationManager.IMPORTANCE_DEFAULT && ch.sound != null &&
                 Notifier.isStableSoundUri(ch.sound.toString())),
             volumePct = audio.getStreamVolume(AudioManager.STREAM_MUSIC) * 100 / max,
-            // Silence that this app started itself ("Silent for 30 minutes") is not a problem: it ends by itself
+            // Silence that this app started itself (the "Silent" notification button) is not a problem: it ends by itself
             ringerNormal = Quiet.active(ctx) || (audio.ringerMode == AudioManager.RINGER_MODE_NORMAL &&
                 nm.currentInterruptionFilter <= NotificationManager.INTERRUPTION_FILTER_ALL),
             quietActive = Quiet.active(ctx),
