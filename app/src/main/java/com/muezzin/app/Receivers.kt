@@ -88,6 +88,7 @@ class AlarmReceiver : BroadcastReceiver() {
                 Scheduler.KIND_FRIDAY -> Notifier.friday(ctx, s.fridayMinutes)
                 Scheduler.KIND_KAHF -> Notifier.kahf(ctx)
                 Scheduler.KIND_SUHOOR -> Notifier.suhoor(ctx, s.suhoorMinutes)
+                Scheduler.KIND_QIYAM -> if (s.qiyamOn) Notifier.qiyam(ctx)
             }
             Scheduler.scheduleAll(ctx, s)
         }

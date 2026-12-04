@@ -22,12 +22,14 @@ object Scheduler {
     const val KIND_KAHF = 3
     const val KIND_SUHOOR = 4
     const val KIND_REFRESH = 5
+    const val KIND_QIYAM = 6
 
     private const val RC_FRIDAY = 20
     private const val RC_KAHF = 21
     private const val RC_SUHOOR = 22
     private const val RC_REFRESH = 23
     const val RC_KAHF_SNOOZE = 24
+    private const val RC_QIYAM = 25
 
     fun intent(ctx: Context, kind: Int, p: Prayer? = null, at: Long = 0L) =
         Intent(ctx, AlarmReceiver::class.java).putExtra(EXTRA_KIND, kind).apply {
@@ -126,6 +128,12 @@ object Scheduler {
                 .map { PrayerCalc.day(s, it).imsak - s.suhoorMinutes * 60_000L }
                 .firstOrNull { it > now }?.let { exact(ctx, it, pi(ctx, RC_SUHOOR, KIND_SUHOOR, at = it)) }
         }
+
+        // Qiyam al-Layl: recomputed on every call, so the automatic time follows each night's Maghrib and Fajr.
+        // One request code means a new time replaces the old alarm instead of adding a second one.
+        val qiyamPi = pi(ctx, RC_QIYAM, KIND_QIYAM)
+        am.cancel(qiyamPi)
+        if (s.qiyamOn) Qiyam.next(s, now).let { exact(ctx, it, pi(ctx, RC_QIYAM, KIND_QIYAM, at = it)) }
 
         // Refresh the date in the bar and widgets after midnight
         val refreshPi = pi(ctx, RC_REFRESH, KIND_REFRESH)

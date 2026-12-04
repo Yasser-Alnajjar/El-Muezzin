@@ -88,6 +88,10 @@ data class AppSettings(
     val kahfMinute: Int = 10 * 60, // Minute of day (10:00 AM)
     val suhoorOn: Boolean = true,
     val suhoorMinutes: Int = 30,
+    /** Qiyam al-Layl reminder: off by default; automatic (start of the last third of the night) unless the user picks a time. */
+    val qiyamOn: Boolean = false,
+    val qiyamAuto: Boolean = true,
+    val qiyamMinute: Int = Qiyam.DEFAULT_MINUTE, // Minute of day, used only in manual mode
     /** General choice for all prayers: only the opening takbir instead of the full adhan. Each prayer can be an exception. */
     val takbirAll: Boolean = false,
     /** Stop time (ms) of the takbir-only reminder for the prayers that follow a takbir-only general choice (0 = automatic: the known end of each sound). */
@@ -124,6 +128,9 @@ class Store(context: Context) {
         val kahfMinute = intPreferencesKey("kahf_minute")
         val suhoorOn = booleanPreferencesKey("suhoor_on")
         val suhoorMinutes = intPreferencesKey("suhoor_min")
+        val qiyamOn = booleanPreferencesKey("qiyam_on")
+        val qiyamAuto = booleanPreferencesKey("qiyam_auto")
+        val qiyamMinute = intPreferencesKey("qiyam_minute")
         fun on(p: Prayer) = booleanPreferencesKey("${p.name}_on") // Legacy: before the alert mode was added
         fun mode(p: Prayer) = stringPreferencesKey("${p.name}_mode")
         fun off(p: Prayer) = intPreferencesKey("${p.name}_off")
@@ -174,6 +181,9 @@ class Store(context: Context) {
             kahfMinute = p[K.kahfMinute] ?: d.kahfMinute,
             suhoorOn = p[K.suhoorOn] ?: d.suhoorOn,
             suhoorMinutes = p[K.suhoorMinutes] ?: d.suhoorMinutes,
+            qiyamOn = p[K.qiyamOn] ?: d.qiyamOn,
+            qiyamAuto = p[K.qiyamAuto] ?: d.qiyamAuto,
+            qiyamMinute = (p[K.qiyamMinute] ?: d.qiyamMinute).coerceIn(0, 24 * 60 - 1),
             takbirAll = p[K.takbirAll] ?: d.takbirAll,
             takbirMs = p[K.takbirMs] ?: d.takbirMs
         )

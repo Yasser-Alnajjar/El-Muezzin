@@ -397,6 +397,7 @@ private fun SoundCard(snd: SoundItem, sub: String, previewer: Previewer, onDelet
 fun RemindersPage(s: AppSettings, store: Store, back: () -> Unit, open: (Page) -> Unit) {
     val scope = rememberCoroutineScope()
     var kahfTime by remember { mutableStateOf(false) }
+    var qiyamTime by remember { mutableStateOf(false) }
     val presets = listOf(0, 10, 15, 30)
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -416,6 +417,25 @@ fun RemindersPage(s: AppSettings, store: Store, back: () -> Unit, open: (Page) -
                 scope.launch { store.set(Store.K.kahfOn, it) }
             }
             if (s.kahfOn) TextButton(onClick = { kahfTime = true }) { Text("تغيير الوقت", color = P.accentText) }
+        }
+
+        Panel(padding = PaddingValues(horizontal = 16.dp, vertical = 10.dp), gap = 0.dp) {
+            SectionLabel("قيام الليل")
+            val qiyamNext = remember(s) { Qiyam.next(s) }
+            ToggleRow("تذكير قيام الليل",
+                if (!s.qiyamOn) "متوقف"
+                else if (s.qiyamAuto) "تلقائي: بداية الثلث الأخير من الليل، التذكير القادم ${Fmt.time(qiyamNext)}"
+                else "يدوي: كل ليلة الساعة ${Fmt.minuteOfDay(s.qiyamMinute)}",
+                s.qiyamOn) { scope.launch { store.set(Store.K.qiyamOn, it) } }
+            if (s.qiyamOn) {
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(bottom = 8.dp)) {
+                    Chip("تلقائي (الثلث الأخير)", s.qiyamAuto, Modifier.weight(1f)) { scope.launch { store.set(Store.K.qiyamAuto, true) } }
+                    Chip("وقت أختاره", !s.qiyamAuto, Modifier.weight(1f)) { scope.launch { store.set(Store.K.qiyamAuto, false) } }
+                }
+                if (s.qiyamAuto) Text("يُحسب كل ليلة من وقت المغرب إلى الفجر في مدينتك", fontSize = 12.sp, color = P.muted,
+                    modifier = Modifier.padding(bottom = 8.dp))
+                else TextButton(onClick = { qiyamTime = true }) { Text("تغيير الوقت", color = P.accentText) }
+            }
         }
 
         Panel(gap = 4.dp) {
@@ -454,6 +474,22 @@ fun RemindersPage(s: AppSettings, store: Store, back: () -> Unit, open: (Page) -
                 }) { Text("حفظ") }
             },
             dismissButton = { TextButton(onClick = { kahfTime = false }) { Text("إلغاء") } }
+        )
+    }
+
+    if (qiyamTime) {
+        val state = rememberTimePickerState(s.qiyamMinute / 60, s.qiyamMinute % 60, false)
+        AlertDialog(
+            onDismissRequest = { qiyamTime = false },
+            title = { Text("وقت تذكير قيام الليل") },
+            text = { TimePicker(state) },
+            confirmButton = {
+                TextButton(onClick = {
+                    scope.launch { store.set(Store.K.qiyamMinute, state.hour * 60 + state.minute) }
+                    qiyamTime = false
+                }) { Text("حفظ") }
+            },
+            dismissButton = { TextButton(onClick = { qiyamTime = false }) { Text("إلغاء") } }
         )
     }
 }

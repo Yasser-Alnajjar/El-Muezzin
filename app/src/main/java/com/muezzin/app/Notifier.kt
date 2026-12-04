@@ -43,6 +43,7 @@ object Notifier {
     const val ID_KAHF = 301
     const val ID_SUHOOR = 302
     const val ID_UPDATE = 303
+    const val ID_QIYAM = 304
 
     private const val ACCENT = 0xFF6D4DF6.toInt()
     private val VIBRATION = longArrayOf(0, 600, 300, 600, 300, 600)
@@ -272,6 +273,17 @@ object Notifier {
             .setContentTitle("وقت السحور")
             .setContentText("الإمساك بعد ${Fmt.ar(minutes)} دقيقة")
             .setAutoCancel(true)
+            .build()
+    )
+
+    fun qiyam(ctx: Context) = post(
+        ctx, ID_QIYAM,
+        base(ctx, CH_REMINDER)
+            .setContentTitle("قيام الليل")
+            .setContentText("حان وقت قيام الليل، ولو بركعتين")
+            .setCategory(NotificationCompat.CATEGORY_REMINDER)
+            .setAutoCancel(true)
+            .setTimeoutAfter(3 * 60 * 60_000L)
             .build()
     )
 
