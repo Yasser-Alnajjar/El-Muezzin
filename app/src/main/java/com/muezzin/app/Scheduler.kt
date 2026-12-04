@@ -119,15 +119,11 @@ object Scheduler {
                 .firstOrNull { it > now }?.let { exact(ctx, it, pi(ctx, RC_KAHF, KIND_KAHF, at = it)) }
         }
 
-        // Suhoor: before imsak during Ramadan
+        // Suhoor: on Ramadan nights (with the user's start correction), before Fajr or at the chosen time.
+        // Recomputed on every call, so the automatic time follows Fajr as it changes.
         val suhoorPi = pi(ctx, RC_SUHOOR, KIND_SUHOOR)
         am.cancel(suhoorPi)
-        if (s.suhoorOn) {
-            (0L..400L).asSequence().map { today.plusDays(it) }
-                .filter { PrayerCalc.isRamadan(it, s.hijriAdjust) }
-                .map { PrayerCalc.day(s, it).imsak - s.suhoorMinutes * 60_000L }
-                .firstOrNull { it > now }?.let { exact(ctx, it, pi(ctx, RC_SUHOOR, KIND_SUHOOR, at = it)) }
-        }
+        Suhoor.next(s, now)?.let { exact(ctx, it, pi(ctx, RC_SUHOOR, KIND_SUHOOR, at = it)) }
 
         // Qiyam al-Layl: recomputed on every call, so the automatic time follows each night's Maghrib and Fajr.
         // One request code means a new time replaces the old alarm instead of adding a second one.

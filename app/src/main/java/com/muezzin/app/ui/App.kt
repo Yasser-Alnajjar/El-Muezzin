@@ -195,7 +195,7 @@ fun App(store: Store, s: AppSettings) {
                         }
                     }
                     Tab.QIBLA -> QiblaScreen(s)
-                    Tab.CALENDAR -> CalendarScreen(s, open)
+                    Tab.CALENDAR -> CalendarScreen(s, store, open)
                     Tab.SETTINGS -> SettingsHub(s, open)
                 }
             }

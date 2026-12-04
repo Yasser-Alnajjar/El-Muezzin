@@ -1,1 +1,13 @@
-cd /Users/yasseralnajjar/Workspace/El-Muezzin && VERSION_CODE=30 VERSION_NAME=1.0.30 ./gradlew -q :app:assembleDebug :app:assembleDebugAndroidTest 2>&1 | grep -v "^w:" | tail -5; adb install -r app/build/outputs/apk/debug/app-debug.apk && adb install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk && adb shell am instrument -w -e class com.muezzin.app.TmpShareRender io.github.yasseralnajjar.muezzin.test/androidx.test.runner.AndroidJUnitRunner | tail -5; adb shell cat /sdcard/Android/data/io.github.yasseralnajjar.muezzin/files/verify/log.txt
+These are the same commands I used. Start the emulator first and wait for it to boot.
+
+**1. Start the emulator, with sound:**
+```bash
+/opt/homebrew/share/android-commandlinetools/emulator/emulator -avd Pixel_10_Pro
+```
+
+**2. Build the project, install it on the emulator and open the app:**
+```bash
+cd /Users/yasseralnajjar/Workspace/El-Muezzin && ./gradlew :app:assembleDebug && adb install -r app/build/outputs/apk/debug/app-debug.apk && adb shell monkey -p io.github.yasseralnajjar.muezzin -c android.intent.category.LAUNCHER 1
+```
+
+Run the first one in its own terminal tab, because it keeps running while the emulator is open. Don't add `-no-audio` to it; that option is what muted the emulator before.

@@ -106,14 +106,16 @@ object PrayerCalc {
         return H(x.get(ChronoField.YEAR), x.get(ChronoField.MONTH_OF_YEAR), x.get(ChronoField.DAY_OF_MONTH))
     }
 
-    fun hijriShort(date: LocalDate, adjust: Int): String {
-        val x = h(date, adjust)
-        return Fmt.ar("${x.d} ${hijriMonths[x.m - 1]} ${x.y}")
-    }
+    fun hijriShort(date: LocalDate, adjust: Int): String = format(h(date, adjust))
+
+    /** The Hijri date with the user's Ramadan correction (see [Ramadan.hijri]), as everywhere a date is shown. */
+    fun hijriShort(date: LocalDate, s: AppSettings): String = format(Ramadan.hijri(date, s))
+
+    private fun format(x: H) = Fmt.ar("${x.d} ${hijriMonths[x.m - 1]} ${x.y}")
 
     /** e.g. "Tuesday 21 Jumada al-Akhira 1448 AH" in Arabic */
-    fun hijri(date: LocalDate, adjust: Int): String =
-        "${Fmt.weekday(date)} ${hijriShort(date, adjust)} هـ"
+    fun hijri(date: LocalDate, s: AppSettings): String =
+        "${Fmt.weekday(date)} ${hijriShort(date, s)} هـ"
 
     /** The Gregorian date matching a Hijri day (taking the adjustment into account). */
     fun gregOf(y: Int, m: Int, d: Int, adjust: Int): LocalDate =
@@ -139,22 +141,13 @@ object PrayerCalc {
 
     fun eventDays(y: Int, m: Int): Set<Int> = eventDefs.filter { it.second == m }.map { it.first }.toSet()
 
-    fun upcomingEvents(today: LocalDate, adjust: Int, count: Int = 3): List<Event> {
-        val y = h(today, adjust).y
+    /** Occasions from [today]; 1 Ramadan, 27 Ramadan and Eid al-Fitr follow the user's Ramadan correction. */
+    fun upcomingEvents(today: LocalDate, s: AppSettings, count: Int = 3): List<Event> {
+        val y = Ramadan.hijri(today, s).y
         return (y..y + 1).flatMap { yy ->
             eventDefs.mapNotNull { (d, m, name) ->
-                runCatching { Event(name, H(yy, m, d), gregOf(yy, m, d, adjust)) }.getOrNull()
+                runCatching { Event(name, H(yy, m, d), Ramadan.date(yy, m, d, s)) }.getOrNull()
             }
         }.filter { !it.date.isBefore(today) }.sortedBy { it.date }.take(count)
-    }
-
-    // ---------- Ramadan ----------
-    fun isRamadan(date: LocalDate, adjust: Int) = h(date, adjust).m == 9
-
-    /** First day of the current Ramadan, or the next one. */
-    fun ramadanStart(today: LocalDate, adjust: Int): LocalDate {
-        val x = h(today, adjust)
-        val y = if (x.m <= 9) x.y else x.y + 1
-        return gregOf(y, 9, 1, adjust)
     }
 }

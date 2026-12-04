@@ -126,7 +126,7 @@ object Widgets {
         val n = PrayerCalc.next(s)
         val day = PrayerCalc.day(s, today)
         t.size(this, R.id.hijri, 15f); t.size(this, R.id.sub, 12f); t.size(this, R.id.nextLabel, 12f); t.size(this, R.id.countdown, 20f)
-        setTextViewText(R.id.hijri, PrayerCalc.hijriShort(today, s.hijriAdjust))
+        setTextViewText(R.id.hijri, PrayerCalc.hijriShort(today, s))
         setTextViewText(R.id.sub, "${s.place}، ${Fmt.weekday(today)}")
         setTextViewText(R.id.nextLabel, "${n.prayer.ar} بعد")
         countdown(R.id.countdown, n.time)

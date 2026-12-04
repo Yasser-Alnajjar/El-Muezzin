@@ -34,6 +34,19 @@ open class MainActivity : ComponentActivity() {
         pendingLauncher?.let { (theme, dark) -> LauncherIcon.apply(this, theme, dark) }
     }
 
+    /**
+     * The whole app is RTL, also on a device whose language is LTR. Compose provides RTL inside the app, but a dialog
+     * opens in its own window that starts from the activity's configuration: without this it draws its first frames
+     * LTR and then flips to RTL. Only the layout direction is overridden; the locale (numbers, dates) is unchanged.
+     */
+    override fun attachBaseContext(newBase: android.content.Context) {
+        super.attachBaseContext(newBase)
+        applyOverrideConfiguration(android.content.res.Configuration().apply {
+            fontScale = 0f // A blank Configuration has 1 here, which would override the system font size; 0 = unset
+            setLayoutDirection(java.util.Locale.forLanguageTag("ar"))
+        })
+    }
+
     override fun onNewIntent(intent: android.content.Intent) {
         super.onNewIntent(intent)
         if (intent.getBooleanExtra(EXTRA_OPEN_UPDATES, false)) Updater.openRequest.value = true

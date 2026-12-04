@@ -55,7 +55,7 @@ fun TimesScreen(s: AppSettings, store: Store, open: (Page) -> Unit) {
         } else if (view == 1) {
             PageHeader("جدول الأسبوع", "${s.place}، ${Fmt.ar(today.dayOfMonth)} – ${Fmt.greg(today.plusDays(6))}")
         } else {
-            Text(PrayerCalc.hijri(today, s.hijriAdjust), fontSize = 26.sp, fontWeight = FontWeight.Bold,
+            Text(PrayerCalc.hijri(today, s), fontSize = 26.sp, fontWeight = FontWeight.Bold,
                 fontFamily = FontFamily.Serif, color = P.accentText)
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 4.dp)) {
                 Icon(Icons.Filled.LocationOn, null, Modifier.size(14.dp), tint = P.muted)

@@ -267,11 +267,12 @@ object Notifier {
         )
     }
 
-    fun suhoor(ctx: Context, minutes: Int) = post(
+    /** [fajr]: the Fajr time this Suhoor precedes. */
+    fun suhoor(ctx: Context, fajr: Long) = post(
         ctx, ID_SUHOOR,
         base(ctx, CH_REMINDER)
             .setContentTitle("وقت السحور")
-            .setContentText("الإمساك بعد ${Fmt.ar(minutes)} دقيقة")
+            .setContentText("الإمساك ${Fmt.time(fajr - PrayerCalc.IMSAK_MINUTES * 60_000L)}، والفجر ${Fmt.time(fajr)}")
             .setAutoCancel(true)
             .build()
     )
@@ -295,7 +296,7 @@ object Notifier {
         val next = PrayerCalc.next(s, now)
         val today = LocalDate.now()
         val day = PrayerCalc.day(s, today)
-        val sub = "${PrayerCalc.hijriShort(today, s.hijriAdjust)} · ${s.place}"
+        val sub = "${PrayerCalc.hijriShort(today, s)} · ${s.place}"
         val title = "${next.prayer.ar} ${Fmt.time(next.time)}"
         val small = RemoteViews(ctx.packageName, R.layout.notif_bar_collapsed)
         val big = RemoteViews(ctx.packageName, R.layout.notif_bar_expanded)

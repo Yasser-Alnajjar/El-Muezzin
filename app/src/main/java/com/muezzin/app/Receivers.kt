@@ -87,7 +87,11 @@ class AlarmReceiver : BroadcastReceiver() {
                     Notifier.reminder(ctx, prayer, s.prayers.getValue(prayer).reminder)
                 Scheduler.KIND_FRIDAY -> Notifier.friday(ctx, s.fridayMinutes)
                 Scheduler.KIND_KAHF -> Notifier.kahf(ctx)
-                Scheduler.KIND_SUHOOR -> Notifier.suhoor(ctx, s.suhoorMinutes)
+                Scheduler.KIND_SUHOOR -> if (s.suhoorOn) {
+                    val fajr = PrayerCalc.occurrences(s, Prayer.FAJR).first { it > System.currentTimeMillis() }
+                    // Only before a Ramadan fast (never the night before Eid), even if the Ramadan dates changed since it was set
+                    if (Ramadan.isRamadan(PrayerCalc.dateOf(fajr), s)) Notifier.suhoor(ctx, fajr)
+                }
                 Scheduler.KIND_QIYAM -> if (s.qiyamOn) Notifier.qiyam(ctx)
             }
             Scheduler.scheduleAll(ctx, s)

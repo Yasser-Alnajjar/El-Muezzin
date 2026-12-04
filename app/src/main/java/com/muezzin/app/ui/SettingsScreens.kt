@@ -162,7 +162,7 @@ fun LocationPage(s: AppSettings, store: Store, back: () -> Unit) {
         }
         Panel(gap = 4.dp) {
             SectionLabel("التاريخ الهجري")
-            Stepper(PrayerCalc.hijriShort(java.time.LocalDate.now(), s.hijriAdjust), Fmt.ar("${s.hijriAdjust} يوم"),
+            Stepper(PrayerCalc.hijriShort(java.time.LocalDate.now(), s), Fmt.ar("${s.hijriAdjust} يوم"),
                 onMinus = { scope.launch { store.setHijri(s.hijriAdjust - 1) } },
                 onPlus = { scope.launch { store.setHijri(s.hijriAdjust + 1) } })
             Text("لمطابقة رؤية الهلال في مصر (± يومين).", fontSize = 12.sp, color = P.muted)
@@ -187,6 +187,7 @@ fun AdhanPage(s: AppSettings, store: Store, back: () -> Unit, open: (Page) -> Un
     val scope = rememberCoroutineScope()
     val previewer = rememberPreviewer()
     var soundFor by remember { mutableStateOf<Prayer?>(null) }
+    var pickDefault by remember { mutableStateOf(false) }
     val modeIcons = listOf(Icons.Filled.VolumeUp, Icons.Filled.Vibration, Icons.Filled.NotificationsOff)
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -219,6 +220,21 @@ fun AdhanPage(s: AppSettings, store: Store, back: () -> Unit, open: (Page) -> Un
                         .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
                 )
             }
+        }
+        // The default Muezzin for all the prayers; a prayer with its own Muezzin below keeps it
+        val ownSound = Prayer.values().filter { s.prayers.getValue(it).soundOwn }
+        Panel(radius = 18.dp, padding = PaddingValues(14.dp), gap = 8.dp) {
+            Text("المؤذن الافتراضي لكل الصلوات", fontSize = 16.sp, fontWeight = FontWeight.Bold)
+            SoundRow(Sounds.nameOf(ctx, s.sound)) { pickDefault = true }
+            Text(
+                "كل الصلوات بتأذّن بالصوت ده. لو اخترت لصلاة معينة مؤذن تاني من تحت، هتفضل على اختيارها " +
+                    "حتى لو غيّرت الافتراضي.",
+                fontSize = 12.sp, color = P.muted
+            )
+            if (ownSound.isNotEmpty()) Text(
+                "ليها مؤذن خاص: " + ownSound.joinToString("، ") { it.ar } + "، ومش هتتغير لو غيّرت الافتراضي.",
+                fontSize = 12.sp, color = P.accentText, fontWeight = FontWeight.Bold
+            )
         }
         // The general choice for all the prayers; a prayer that is different below is an exception
         val exceptions = Prayer.values().filter { s.prayers.getValue(it).mode == AlertMode.ADHAN && s.prayers.getValue(it).takbirException }
@@ -260,15 +276,12 @@ fun AdhanPage(s: AppSettings, store: Store, back: () -> Unit, open: (Page) -> Un
                     scope.launch { store.setMode(p, AlertMode.values()[it]) }
                 }
                 if (ps.mode == AlertMode.ADHAN) {
-                    Row(
-                        Modifier.fillMaxWidth().heightIn(min = 44.dp).clip(RoundedCornerShape(12.dp)).background(P.card2)
-                            .clickable { soundFor = p }.padding(horizontal = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(Icons.Filled.MusicNote, null, Modifier.size(16.dp), tint = P.accentText)
-                        Spacer(Modifier.width(8.dp))
-                        Text(Sounds.nameOf(ctx, ps.sound), Modifier.weight(1f), fontSize = 14.sp)
-                        Text("تغيير", fontSize = 13.sp, color = P.accentText)
+                    SoundRow(Sounds.nameOf(ctx, ps.sound), if (ps.soundOwn) null else "الافتراضي") { soundFor = p }
+                    if (ps.soundOwn) Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("مؤذن خاص بالصلاة دي", fontSize = 12.sp, color = P.accentText, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                        TextButton(onClick = { previewer.stop(); scope.launch { store.clearSound(p) } }) {
+                            Text("رجّعها للافتراضي", fontSize = 12.sp, color = P.muted)
+                        }
                     }
                     Segmented(listOf("الأذان كامل", "التكبير فقط"), if (ps.takbirOnly) 1 else 0, Modifier.fillMaxWidth(), height = 38.dp) {
                         scope.launch { store.setTakbirOnly(p, it == 1) }
@@ -293,11 +306,40 @@ fun AdhanPage(s: AppSettings, store: Store, back: () -> Unit, open: (Page) -> Un
         }
     }
 
-    soundFor?.let { p ->
-        PickerDialog("صوت أذان ${p.ar}", Sounds.all(ctx).map { it.id to it.name }, s.prayers.getValue(p).sound,
-            onPick = { previewer.stop(); scope.launch { store.setSound(p, it) }; soundFor = null },
-            onDismiss = { previewer.stop(); soundFor = null },
+    if (pickDefault) {
+        PickerDialog("المؤذن الافتراضي", Sounds.all(ctx).map { it.id to it.name }, s.sound,
+            onPick = { previewer.stop(); scope.launch { store.setDefaultSound(it) }; pickDefault = false },
+            onDismiss = { previewer.stop(); pickDefault = false },
             onPreview = { previewer.toggle(it) })
+    }
+    soundFor?.let { p ->
+        val ps = s.prayers.getValue(p)
+        // The first choice ("" here) means: no own Muezzin, follow the default
+        val items = listOf("" to "الافتراضي (${Sounds.nameOf(ctx, s.sound)})") + Sounds.all(ctx).map { it.id to it.name }
+        PickerDialog("صوت أذان ${p.ar}", items, if (ps.soundOwn) ps.sound else "",
+            onPick = { id ->
+                previewer.stop()
+                scope.launch { if (id.isEmpty()) store.clearSound(p) else store.setSound(p, id) }
+                soundFor = null
+            },
+            onDismiss = { previewer.stop(); soundFor = null },
+            onPreview = { previewer.toggle(it.ifEmpty { s.sound }) })
+    }
+}
+
+/** The chosen sound, with an optional tag (e.g. "الافتراضي"); tapping it opens the picker. */
+@Composable
+private fun SoundRow(name: String, tag: String? = null, onClick: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 44.dp).clip(RoundedCornerShape(12.dp)).background(P.card2)
+            .clickable(onClick = onClick).padding(horizontal = 12.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(Icons.Filled.MusicNote, null, Modifier.size(16.dp), tint = P.accentText)
+        Spacer(Modifier.width(8.dp))
+        Text(name, Modifier.weight(1f), fontSize = 14.sp)
+        if (tag != null) Text(tag, fontSize = 12.sp, color = P.muted, modifier = Modifier.padding(end = 10.dp))
+        Text("تغيير", fontSize = 13.sp, color = P.accentText)
     }
 }
 
@@ -351,13 +393,11 @@ fun AudioPage(s: AppSettings, store: Store, back: () -> Unit) {
         AlertDialog(
             onDismissRequest = { confirmDelete = null },
             title = { Text("حذف ${snd.name}؟") },
-            text = { Text("الصلوات التي تستخدمه سترجع للصوت الافتراضي.") },
+            text = { Text("الصلوات التي تستخدمه سترجع للمؤذن الافتراضي.") },
             confirmButton = {
                 TextButton(onClick = {
                     previewer.stop(); Sounds.delete(ctx, snd.id)
-                    scope.launch {
-                        Prayer.values().filter { s.prayers.getValue(it).sound == snd.id }.forEach { store.setSound(it, Sounds.DEFAULT) }
-                    }
+                    scope.launch { store.forgetSound(snd.id) }
                     version++; confirmDelete = null
                 }) { Text("حذف", color = P.danger) }
             },
@@ -457,7 +497,7 @@ fun RemindersPage(s: AppSettings, store: Store, back: () -> Unit, open: (Page) -
 
         Panel(padding = PaddingValues(0.dp), gap = 0.dp) {
             NavRow(Icons.Filled.DarkMode, "تذكير السحور (رمضان)",
-                if (s.suhoorOn) "قبل الإمساك بـ ${Fmt.ar(s.suhoorMinutes)} دقيقة" else "متوقف", false) { open(Page.RAMADAN) }
+                suhoorSummary(s, remember(s) { Suhoor.next(s) }), false) { open(Page.RAMADAN) }
         }
     }
 
