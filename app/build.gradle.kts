@@ -15,6 +15,8 @@ android {
         // Set by the GitHub workflow from the release tag (vX.Y.Z); local builds use these defaults
         versionCode = (System.getenv("VERSION_CODE") ?: "28").toInt()
         versionName = System.getenv("VERSION_NAME") ?: "1.0.28"
+        // Analytics register endpoint; the REGISTER_URL env var overrides it (set it empty to disable registration)
+        buildConfigField("String", "REGISTER_URL", "\"${System.getenv("REGISTER_URL") ?: "https://el-muezzin-dashboard.vercel.app/api/register"}\"")
     }
 
     // Signing uses a fixed key from GitHub Secrets (environment variables); without them the build is signed with the debug key.
@@ -44,7 +46,7 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
     kotlinOptions { jvmTarget = "17" }
-    buildFeatures { compose = true }
+    buildFeatures { compose = true; buildConfig = true }
     bundle { language { enableSplit = false } }
     // The release notes (note-X-Y-Zv.md in the root release-notes/ dir) are bundled as assets so they work offline
     sourceSets.getByName("main").assets.srcDir("../release-notes")

@@ -45,6 +45,7 @@ open class MainActivity : ComponentActivity() {
         Notifier.ensureChannels(this)
         if (intent.getBooleanExtra(EXTRA_OPEN_UPDATES, false)) Updater.openRequest.value = true
         Quiet.restoreIfExpired(this)
+        Registration.registerIfNeeded(this)
         val store = Store(this)
         setContent {
             val settings by store.flow.collectAsState(initial = null)
