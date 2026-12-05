@@ -7,3 +7,14 @@ local.properties
 .DS_Store
 .kotlin/
 تصميم تطبيق المؤذن-project/
+
+# Signing material and release binaries: never commit
+*.p12
+*.pfx
+*.pepk
+pepk*.jar
+*pepk*output*.zip
+encryption_public_key.pem
+keystore.properties
+*.apk
+*.aab

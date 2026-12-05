@@ -45,22 +45,23 @@ jobs:
             echo "::warning::KEYSTORE_BASE64 غير موجود؛ سيُوقَّع الـAPK بمفتاح debug."
           fi
 
-      - name: Build release APK
+      # github flavor -> APK with the GitHub updater; play flavor -> AAB for Google Play (updates through Play only)
+      - name: Build release APK and AAB
         env:
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
-        run: ./gradlew assembleRelease bundleRelease --no-daemon
+        run: ./gradlew assembleGithubRelease bundlePlayRelease --no-daemon
 
       - uses: actions/upload-artifact@v4
         with:
           name: El-Muezzin-apk
-          path: app/build/outputs/apk/release/app-release.apk
+          path: app/build/outputs/apk/github/release/app-github-release.apk
 
       - uses: actions/upload-artifact@v4
         with:
           name: El-Muezzin-aab
-          path: app/build/outputs/bundle/release/app-release.aab
+          path: app/build/outputs/bundle/playRelease/app-play-release.aab
 
       # Publish a GitHub Release with the APK and AAB
       - name: Publish GitHub Release
@@ -68,8 +69,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           VERSION="${GITHUB_REF_NAME#v}"
-          cp app/build/outputs/apk/release/app-release.apk "El-Muezzin-${VERSION}.apk"
-          cp app/build/outputs/bundle/release/app-release.aab "El-Muezzin-${VERSION}.aab"
+          cp app/build/outputs/apk/github/release/app-github-release.apk "El-Muezzin-${VERSION}.apk"
+          cp app/build/outputs/bundle/playRelease/app-play-release.aab "El-Muezzin-${VERSION}.aab"
           gh release create "$GITHUB_REF_NAME" "El-Muezzin-${VERSION}.apk" "El-Muezzin-${VERSION}.aab" \
             --verify-tag \
             --title "المؤذن ${VERSION}" \

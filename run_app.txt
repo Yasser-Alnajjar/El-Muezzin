@@ -7,7 +7,7 @@ These are the same commands I used. Start the emulator first and wait for it to 
 
 **2. Build the project, install it on the emulator and open the app:**
 ```bash
-cd /Users/yasseralnajjar/Workspace/El-Muezzin && ./gradlew :app:assembleDebug && adb install -r app/build/outputs/apk/debug/app-debug.apk && adb shell monkey -p io.github.yasseralnajjar.muezzin -c android.intent.category.LAUNCHER 1
+cd /Users/yasseralnajjar/Workspace/El-Muezzin && ./gradlew :app:assembleGithubDebug && adb install -r app/build/outputs/apk/github/debug/app-github-debug.apk && adb shell monkey -p io.github.yasseralnajjar.muezzin -c android.intent.category.LAUNCHER 1
 ```
 
 Run the first one in its own terminal tab, because it keeps running while the emulator is open. Don't add `-no-audio` to it; that option is what muted the emulator before.

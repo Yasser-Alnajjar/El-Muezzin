@@ -30,6 +30,14 @@ android {
         }
     }
 
+    // Two distributions of the same app: "github" (APK on GitHub Releases, updates itself from GitHub) and
+    // "play" (AAB for Google Play, updates only through Google Play). Everything else is shared in src/main.
+    flavorDimensions += "store"
+    productFlavors {
+        create("github") { dimension = "store"; isDefault = true }
+        create("play") { dimension = "store" }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = true
@@ -60,5 +68,7 @@ dependencies {
     implementation("androidx.core:core-ktx:1.15.0")
     implementation("androidx.datastore:datastore-preferences:1.1.1")
     implementation("com.batoulapps.adhan:adhan:1.2.1")
+    // Google Play In-App Updates: Play build only
+    "playImplementation"("com.google.android.play:app-update:2.1.0")
     testImplementation("junit:junit:4.13.2")
 }
