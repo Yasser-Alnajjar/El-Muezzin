@@ -11,6 +11,10 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ChevronLeft
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -30,6 +34,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.muezzin.app.Fmt
 
 val P: Palette @Composable get() = LocalPalette.current
 
@@ -123,13 +128,78 @@ fun ToggleRow(title: String, sub: String?, checked: Boolean, onChange: (Boolean)
 }
 
 @Composable
-fun Stepper(label: String, value: String, valueColor: Color = P.text, onMinus: () -> Unit, onPlus: () -> Unit) {
+fun Stepper(
+    label: String, value: String, valueColor: Color = P.text, onMinus: () -> Unit, onPlus: () -> Unit,
+    /** Lets the user tap the value and type the number directly; null keeps just + and −. */
+    input: StepperInput? = null
+) {
+    var typing by remember { mutableStateOf(false) }
     Row(Modifier.fillMaxWidth().heightIn(min = 44.dp).padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(label, Modifier.weight(1f), fontSize = 15.sp)
         StepButton("+", "زيادة", onPlus)
-        Text(value, Modifier.width(60.dp), textAlign = TextAlign.Center, fontSize = 14.sp, color = valueColor)
+        Text(
+            value,
+            Modifier.width(60.dp).then(
+                if (input != null) Modifier.heightIn(min = 36.dp).clip(RoundedCornerShape(8.dp))
+                    .clickable(onClickLabel = "كتابة الرقم", role = Role.Button) { typing = true }
+                    .wrapContentHeight(Alignment.CenterVertically)
+                else Modifier
+            ),
+            textAlign = TextAlign.Center, fontSize = 14.sp, color = valueColor,
+            textDecoration = if (input != null) androidx.compose.ui.text.style.TextDecoration.Underline else null
+        )
         StepButton("−", "نقص", onMinus)
     }
+    if (typing && input != null) NumberDialog(
+        title = label, unit = input.unit, initial = input.current, min = input.min, max = input.max,
+        onSave = { input.onSet(it); typing = false }, onDismiss = { typing = false }
+    )
+}
+
+/** What a stepper needs to accept a typed number: the current value, its allowed range, and what to do with the new value. */
+class StepperInput(val unit: String, val current: Int, val min: Int, val max: Int, val onSet: (Int) -> Unit)
+
+/** Type an exact whole number (with a sign) instead of tapping + and − many times. */
+@Composable
+fun NumberDialog(
+    title: String, unit: String, initial: Int, min: Int, max: Int,
+    onSave: (Int) -> Unit, onDismiss: () -> Unit
+) {
+    var text by remember { mutableStateOf(Fmt.ar(kotlin.math.abs(initial))) }
+    var negative by remember { mutableStateOf(initial < 0) }
+    val parsed = com.muezzin.app.Fmt.parseInt(text, 0, Int.MAX_VALUE)
+    val value = parsed?.let { if (negative) -it else it }
+    // Out of range is an error instead of silently changing what the user typed
+    val valid = value != null && value in min..max
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = P.card,
+        title = { Text(title) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                // The sign switch only appears when the setting can be negative
+                if (min < 0) Segmented(listOf("+", "−"), if (negative) 1 else 0, Modifier.fillMaxWidth(), height = 36.dp, background = P.card2) {
+                    negative = it == 1
+                }
+                OutlinedTextField(
+                    value = text, onValueChange = { text = it.filter { c -> c in '0'..'9' || c in '٠'..'٩' }.take(3) },
+                    label = { Text(unit) }, singleLine = true, isError = !valid,
+                    keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
+                        keyboardType = androidx.compose.ui.text.input.KeyboardType.Number
+                    ),
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Text(
+                    "من ${Fmt.ar(min)} إلى ${Fmt.ar(max)}", fontSize = 12.sp,
+                    color = if (!valid && text.isNotEmpty()) P.danger else P.muted
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(enabled = valid, onClick = { value?.let(onSave) }) { Text("حفظ", color = P.accentText) }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("إلغاء", color = P.muted) } }
+    )
 }
 
 @Composable

@@ -136,8 +136,16 @@ object Scheduler {
         // Time of the automatic appearance switch (dark/light) so widgets and the bar switch on time
         val switches = if (s.autoTheme) listOf(today, today.plusDays(1))
             .flatMap { d -> listOf(atMinute(d, s.darkFrom), atMinute(d, s.darkTo)) }.filter { it > now } else emptyList()
-        val refreshAt = (switches + atMinute(today.plusDays(1), 1) + (now + 15 * 60_000L)).min()
-        am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, refreshAt, refreshPi)
+        // End of the 20-minute "time since the adhan" display, so the bar and widgets go back to the countdown then.
+        // (Its start needs nothing extra: every prayer's own alarm already refreshes them when the time begins.)
+        val elapsedEnd = listOfNotNull(PrayerDisplay.of(s, now).elapsedEndsAt)
+        val refreshAt = (switches + elapsedEnd + atMinute(today.plusDays(1), 1) + (now + 15 * 60_000L)).min()
+        // The system may deliver this inexact alarm up to ~10 minutes late, which is fine for the date and theme but would leave
+        // the elapsed display running well past 20 minutes; so only that refresh (at most once per prayer) is exact.
+        if (elapsedEnd.firstOrNull() == refreshAt) {
+            try { am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, refreshAt, refreshPi) }
+            catch (e: SecurityException) { am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, refreshAt, refreshPi) }
+        } else am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, refreshAt, refreshPi)
 
         Notifier.updateBar(ctx, s)
         Widgets.updateAll(ctx, s)

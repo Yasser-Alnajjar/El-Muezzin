@@ -76,9 +76,13 @@ class AlarmReceiver : BroadcastReceiver() {
             if (!stale) when (kind) {
                 Scheduler.KIND_PRAYER -> if (prayer != null) {
                     when (s.prayers.getValue(prayer).mode) {
-                        AlertMode.ADHAN -> ContextCompat.startForegroundService(
-                            ctx, Intent(ctx, AdhanService::class.java).putExtra(Scheduler.EXTRA_PRAYER, prayer.name)
-                        )
+                        // During a phone call: a silent notification only, and no adhan afterwards when the call ends
+                        AlertMode.ADHAN -> when (CallGuard.atPrayerTime(CallGuard.inCall(ctx))) {
+                            CallGuard.Start.PLAY_ADHAN -> ContextCompat.startForegroundService(
+                                ctx, Intent(ctx, AdhanService::class.java).putExtra(Scheduler.EXTRA_PRAYER, prayer.name)
+                            )
+                            CallGuard.Start.SILENT_NOTICE -> Notifier.duringCall(ctx, prayer)
+                        }
                         AlertMode.VIBRATE -> Notifier.prayer(ctx, prayer, vibrate = true)
                         AlertMode.SILENT -> Notifier.prayer(ctx, prayer, vibrate = false)
                     }

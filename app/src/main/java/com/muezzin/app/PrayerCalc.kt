@@ -70,13 +70,8 @@ object PrayerCalc {
         fun progress(now: Long) = ((now - prev).toFloat() / (time - prev)).coerceIn(0f, 1f)
     }
 
-    fun next(s: AppSettings, now: Long = System.currentTimeMillis()): Next {
-        val d = dateOf(now)
-        val list = (-1L..1L).flatMap { o -> day(s, d.plusDays(o)).times.map { it.key to it.value } }
-            .sortedBy { it.second }
-        val i = list.indexOfFirst { it.second > now }.coerceAtLeast(1)
-        return Next(list[i].first, list[i].second, list[i - 1].second)
-    }
+    /** Same calculation as before; it now lives in [PrayerDisplay.of] so every surface shares one source of truth. */
+    fun next(s: AppSettings, now: Long = System.currentTimeMillis()): Next = PrayerDisplay.of(s, now).next
 
     /** Number of today's prayers whose time has started. */
     fun passedToday(s: AppSettings, now: Long = System.currentTimeMillis()): Int =

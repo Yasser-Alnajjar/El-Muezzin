@@ -157,14 +157,16 @@ fun LocationPage(s: AppSettings, store: Store, back: () -> Unit) {
                 Stepper(p.ar, if (v == 0) "٠ د" else Fmt.ar((if (v > 0) "+" else "") + "$v د"),
                     if (v == 0) P.muted else P.accentText,
                     onMinus = { scope.launch { store.setOffset(p, v - 1) } },
-                    onPlus = { scope.launch { store.setOffset(p, v + 1) } })
+                    onPlus = { scope.launch { store.setOffset(p, v + 1) } },
+                    input = StepperInput("دقيقة", v, -60, 60) { scope.launch { store.setOffset(p, it) } })
             }
         }
         Panel(gap = 4.dp) {
             SectionLabel("التاريخ الهجري")
             Stepper(PrayerCalc.hijriShort(java.time.LocalDate.now(), s), Fmt.ar("${s.hijriAdjust} يوم"),
                 onMinus = { scope.launch { store.setHijri(s.hijriAdjust - 1) } },
-                onPlus = { scope.launch { store.setHijri(s.hijriAdjust + 1) } })
+                onPlus = { scope.launch { store.setHijri(s.hijriAdjust + 1) } },
+                input = StepperInput("يوم", s.hijriAdjust, -2, 2) { scope.launch { store.setHijri(it) } })
             Text("لمطابقة رؤية الهلال في مصر (± يومين).", fontSize = 12.sp, color = P.muted)
         }
     }
@@ -748,8 +750,11 @@ private fun QuietCustomDialog(minutes: Int, onSave: (Int) -> Unit, onDismiss: ()
         title = { Text("مدة صمت مخصصة") },
         text = {
             Column {
-                Stepper("ساعات", Fmt.ar(h), onMinus = { if (h > 0) h-- }, onPlus = { if ((h + 1) * 60 + m <= max) h++ })
-                Stepper("دقائق", Fmt.ar(m), onMinus = { if (m >= 5) m -= 5 }, onPlus = { if (m < 55 && total + 5 <= max) m += 5 })
+                Stepper("ساعات", Fmt.ar(h), onMinus = { if (h > 0) h-- }, onPlus = { if ((h + 1) * 60 + m <= max) h++ },
+                    input = StepperInput("ساعة", h, 0, max / 60) { h = it; if (h * 60 + m > max) m = 0 })
+                // Typed minutes are taken as typed (1 to 59); the + and − buttons still move in steps of 5
+                Stepper("دقائق", Fmt.ar(m), onMinus = { if (m >= 5) m -= 5 }, onPlus = { if (m < 55 && total + 5 <= max) m += 5 },
+                    input = StepperInput("دقيقة", m, 0, 59) { m = if (h * 60 + it > max) max - h * 60 else it })
                 Spacer(Modifier.height(6.dp))
                 Text(
                     if (ok) "الموبايل هيفضل صامت ${com.muezzin.app.Quiet.label(total)}"

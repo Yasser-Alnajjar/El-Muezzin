@@ -41,6 +41,9 @@ class AdhanService : Service() {
         else startForeground(Notifier.ID_ADHAN, n)
 
         releaseAll()
+        // A call may have started between the alarm and this service: never play into it
+        if (CallGuard.inCall(this)) { stopForCall(); return START_NOT_STICKY }
+        callWatch = CallGuard.Watch()
         wake = getSystemService(PowerManager::class.java)
             .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "muezzin:adhan").apply { acquire(10 * 60_000L) }
 
@@ -52,7 +55,42 @@ class AdhanService : Service() {
         // The reminder version is short, so it starts at full volume and fades out at the end of the takbir
         if (takbirOnly) scheduleTakbirEnd(Sounds.takbirEndMs(playedId, takbirMs)) else if (s.fadeIn) fadeIn()
         if (s.volumeStop) startVolumeKeyStop()
+        if (player != null) startCallWatch()
         return START_NOT_STICKY
+    }
+
+    private var callWatch = CallGuard.Watch()
+    private var modeListener: Any? = null
+
+    private fun onCallState(inCall: Boolean) {
+        if (callWatch.onCallState(inCall) == CallGuard.Action.STOP_AND_NOTIFY) stopForCall()
+    }
+
+    /**
+     * Stops the adhan the moment a call starts. Android 12+ reports audio mode changes directly; the light check every second
+     * runs only while the adhan plays and covers older versions (and a listener that could not be added). Both only read the mode.
+     */
+    private fun startCallWatch() {
+        if (android.os.Build.VERSION.SDK_INT >= 31) runCatching {
+            val l = android.media.AudioManager.OnModeChangedListener { m -> onCallState(CallGuard.isCallMode(m)) }
+            getSystemService(android.media.AudioManager::class.java).addOnModeChangedListener(mainExecutor, l)
+            modeListener = l
+        }
+        handler.postDelayed(object : Runnable {
+            override fun run() {
+                if (player == null || callWatch.stopped) return
+                onCallState(CallGuard.inCall(this@AdhanService))
+                if (!callWatch.stopped) handler.postDelayed(this, 1000)
+            }
+        }, 1000)
+    }
+
+    /** Stops the audio and leaves a silent notification instead; the adhan is not played again when the call ends. */
+    private fun stopForCall() {
+        releaseAll()
+        stopForeground(STOP_FOREGROUND_REMOVE)
+        prayer?.let { Notifier.duringCall(this, it) }
+        stopSelf()
     }
 
     private val handler = android.os.Handler(android.os.Looper.getMainLooper())
@@ -151,6 +189,10 @@ class AdhanService : Service() {
 
     private fun releaseAll() {
         handler.removeCallbacksAndMessages(null)
+        if (android.os.Build.VERSION.SDK_INT >= 31) (modeListener as? android.media.AudioManager.OnModeChangedListener)?.let { l ->
+            runCatching { getSystemService(android.media.AudioManager::class.java).removeOnModeChangedListener(l) }
+        }
+        modeListener = null
         volumeReceiver?.let { runCatching { unregisterReceiver(it) } }; volumeReceiver = null
         runCatching { player?.stop() }
         player?.release(); player = null

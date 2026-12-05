@@ -209,6 +209,24 @@ object Notifier {
             .addAction(quietAction(ctx))
             .build()
 
+    /**
+     * The adhan time arrived during a phone call (or a call started while it played): no adhan audio, only this notification.
+     * The silent channel has no sound or vibration, and setSilent also keeps it quiet if the user changed that channel.
+     */
+    fun duringCall(ctx: Context, p: Prayer) = post(
+        ctx, prayerId(p),
+        base(ctx, CH_SILENT)
+            .setContentTitle(if (p.fard) "حان الآن موعد أذان ${p.ar}" else "حان الآن وقت ${p.ar}")
+            .setContentText("بدون صوت الأذان بسبب المكالمة")
+            .setSilent(true)
+            .setAutoCancel(true)
+            .setCategory(NotificationCompat.CATEGORY_REMINDER)
+            .setTimeoutAfter(3 * 60 * 60_000L)
+            .addAction(prayedAction(ctx, p))
+            .addAction(quietAction(ctx)) // "صامت <duration>": only changes the ringer when the user taps it
+            .build()
+    )
+
     /** Prayer time without adhan: vibrate or silent. */
     fun prayer(ctx: Context, p: Prayer, vibrate: Boolean) = post(
         ctx, prayerId(p),
@@ -293,11 +311,12 @@ object Notifier {
         val nm = ctx.getSystemService(NotificationManager::class.java)
         if (!s.bar) { nm.cancel(ID_BAR); return }
         val now = System.currentTimeMillis()
-        val next = PrayerCalc.next(s, now)
+        val st = PrayerDisplay.of(s, now)
+        val next = st.next
         val today = LocalDate.now()
         val day = PrayerCalc.day(s, today)
         val sub = "${PrayerCalc.hijriShort(today, s)} · ${s.place}"
-        val title = "${next.prayer.ar} ${Fmt.time(next.time)}"
+        val title = if (st.showElapsed) st.elapsedTitle else "${next.prayer.ar} ${Fmt.time(next.time)}"
         val small = RemoteViews(ctx.packageName, R.layout.notif_bar_collapsed)
         val big = RemoteViews(ctx.packageName, R.layout.notif_bar_expanded)
         for (v in listOf(small, big)) {
@@ -305,8 +324,14 @@ object Notifier {
             v.setTextViewText(R.id.sub, sub)
             v.setViewVisibility(R.id.countdown, if (s.barCountdown) View.VISIBLE else View.GONE)
             if (s.barCountdown) {
-                v.setChronometer(R.id.countdown, SystemClock.elapsedRealtime() + (next.time - now), null, true)
-                v.setChronometerCountDown(R.id.countdown, true)
+                // During the first 20 minutes it counts up from the prayer's start, otherwise down to the next prayer
+                if (st.showElapsed) {
+                    v.setChronometer(R.id.countdown, SystemClock.elapsedRealtime() - st.elapsedMs, null, true)
+                    v.setChronometerCountDown(R.id.countdown, false)
+                } else {
+                    v.setChronometer(R.id.countdown, SystemClock.elapsedRealtime() + (next.time - now), null, true)
+                    v.setChronometerCountDown(R.id.countdown, true)
+                }
             }
         }
         // Text sizes are fixed in dp (they don't follow the system font) and scaled by the in-app font size instead
@@ -327,7 +352,7 @@ object Notifier {
             big.setTextViewText(names[i], p.ar)
             big.setTextViewText(times[i], Fmt.time(day.times.getValue(p), false))
             size(big, names[i], 12f); size(big, times[i], 13f)
-            if (p == next.prayer) {
+            if (p == st.focus) {
                 big.setInt(cells[i], "setBackgroundResource", R.drawable.w_cell)
                 th.tint(big, cells[i]) { it.accent }
                 th.text(big, names[i]) { it.on }

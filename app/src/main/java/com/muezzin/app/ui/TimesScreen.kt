@@ -83,16 +83,20 @@ private fun Today(s: AppSettings, store: Store, now: Long) {
     val log by store.prayerLog.collectAsState(initial = emptyMap())
     val prayedToday = log[today] ?: emptySet()
     val day = remember(s, today) { PrayerCalc.day(s, today) }
-    val next = remember(s, now / 60_000) { PrayerCalc.next(s, now) }
+    // Recomputed from timestamps every second, the same state the widgets and the pinned bar use
+    val st = remember(s, now) { PrayerDisplay.of(s, now) }
+    val next = st.next
 
     Column(Modifier.fillMaxWidth().padding(top = 8.dp)) {
-        Text("الصلاة القادمة", fontSize = 14.sp, color = P.accentText, fontWeight = FontWeight.Bold)
-        Text(next.prayer.ar, fontSize = 80.sp, lineHeight = 84.sp, fontWeight = FontWeight.Bold,
+        Text(if (st.showElapsed) "${st.elapsedTitle} · ${Fmt.sinceMinutes(st.elapsedMs)}" else "الصلاة القادمة",
+            fontSize = 14.sp, color = P.accentText, fontWeight = FontWeight.Bold)
+        Text(st.focus.ar, fontSize = 80.sp, lineHeight = 84.sp, fontWeight = FontWeight.Bold,
             fontFamily = FontFamily.Serif, color = P.text)
         Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-            Text(Fmt.time(next.time), fontSize = 22.sp, color = P.muted)
+            Text(Fmt.time(st.focusTime), fontSize = 22.sp, color = P.muted)
             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-                Text(Fmt.countdown(next.time - now), fontSize = 30.sp, fontWeight = FontWeight.Bold, color = P.accentText)
+                Text(if (st.showElapsed) Fmt.elapsed(st.elapsedMs) else Fmt.countdown(next.time - now),
+                    fontSize = 30.sp, fontWeight = FontWeight.Bold, color = P.accentText)
             }
         }
         SunArc(next.progress(now), Modifier.fillMaxWidth().height(80.dp).padding(top = 8.dp))
@@ -111,7 +115,8 @@ private fun Today(s: AppSettings, store: Store, now: Long) {
         rows.chunked(2).forEach { pair ->
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 pair.forEach { (name, t, p) ->
-                    val isNext = p != null && p == next.prayer && t == next.time
+                    // Same day's occurrence; computed times differ by a few ms between calls, so not an exact match
+                    val isNext = p != null && p == st.focus && kotlin.math.abs(t - st.focusTime) < 60_000L
                     val done = t <= now
                     val prayed = p != null && p in prayedToday
                     val bg = if (isNext) P.accent else P.card

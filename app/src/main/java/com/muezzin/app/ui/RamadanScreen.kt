@@ -166,7 +166,10 @@ fun RamadanScreen(s: AppSettings, store: Store, back: () -> Unit) {
                 if (s.suhoorAuto) {
                     Stepper("قبل الفجر بـ", Fmt.ar("${s.suhoorBeforeFajr} د"),
                         onMinus = { scope.launch { store.setSuhoorBeforeFajr(s.suhoorBeforeFajr - Suhoor.STEP) } },
-                        onPlus = { scope.launch { store.setSuhoorBeforeFajr(s.suhoorBeforeFajr + Suhoor.STEP) } })
+                        onPlus = { scope.launch { store.setSuhoorBeforeFajr(s.suhoorBeforeFajr + Suhoor.STEP) } },
+                        input = StepperInput("دقيقة", s.suhoorBeforeFajr, Suhoor.MIN_BEFORE_FAJR, Suhoor.MAX_BEFORE_FAJR) {
+                            scope.launch { store.setSuhoorBeforeFajr(it) }
+                        })
                     Text("يُحسب كل ليلة من وقت الفجر في مدينتك", fontSize = 12.sp, color = P.muted,
                         modifier = Modifier.padding(bottom = 8.dp))
                 } else Row(verticalAlignment = Alignment.CenterVertically) {
