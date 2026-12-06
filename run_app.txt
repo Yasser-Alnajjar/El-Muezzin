@@ -28,5 +28,5 @@ Note: don't use `./gradlew connectedAndroidTest` on this emulator: it uninstalls
 
 The same thing without the scripts (only works when the installed version code is not higher than the build's):
 ```bash
-cd /Users/yasseralnajjar/Workspace/El-Muezzin && ./gradlew :app:assembleGithubDebug && adb install -r app/build/outputs/apk/github/debug/app-github-debug.apk && adb shell monkey -p io.github.yasseralnajjar.muezzin -c android.intent.category.LAUNCHER 1
+cd /Users/yasseralnajjar/Workspace/El-Muezzin && ./gradlew :app:assembleGithubDebug && adb install -r app/build/outputs/apk/github/debug/app-github-debug.apk && adb shell monkey -p com.yasseralnajjar.muezzin -c android.intent.category.LAUNCHER 1
 ```

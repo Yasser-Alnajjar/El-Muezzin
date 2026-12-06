@@ -33,7 +33,7 @@ enum class ShareOutcome { IMAGE, TEXT, COPIED, FAILED }
 
 /** The plain-text part of a share. Pure, so it is unit-tested. */
 object ShareText {
-    const val APP = "المؤذن"
+    const val APP = "أُنْس"
 
     /** Plain text of the item: the content as stored, with its surah and ayah number (Quran) or its title/group (azkar). */
 

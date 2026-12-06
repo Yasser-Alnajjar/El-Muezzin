@@ -112,7 +112,7 @@ private fun IntroContent(theme: ColorTheme, onDone: () -> Unit) {
             }
             Spacer(Modifier.height(28.dp))
             Text(
-                "المؤذن",
+                "أُنْس",
                 color = p.accentText, fontSize = 40.sp, fontWeight = FontWeight.Bold,
                 modifier = Modifier.alpha(title.value)
                     .graphicsLayer { translationY = (1f - title.value) * 24f }

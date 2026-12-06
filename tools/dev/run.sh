@@ -9,7 +9,7 @@
 #   tools/dev/run.sh --build     build only (no device needed)
 set -euo pipefail
 cd "$(dirname "$0")/../.."
-PKG="io.github.yasseralnajjar.muezzin"
+PKG="com.yasseralnajjar.muezzin"
 APK="app/build/outputs/apk/github/debug/app-github-debug.apk"
 DEFAULT_CODE=28
 

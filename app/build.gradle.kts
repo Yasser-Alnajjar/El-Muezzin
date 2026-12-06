@@ -10,7 +10,7 @@ android {
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "io.github.yasseralnajjar.muezzin"
+        applicationId = "com.yasseralnajjar.muezzin"
         minSdk = 26
         targetSdk = 36
         // Set by the GitHub workflow from the release tag (vX.Y.Z); local builds use these defaults

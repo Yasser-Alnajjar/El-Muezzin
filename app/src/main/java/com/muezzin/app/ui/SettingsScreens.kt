@@ -83,7 +83,7 @@ fun SettingsHub(s: AppSettings, open: (Page) -> Unit) {
                 false, if (all) P.ok else P.danger, if (all) P.muted else P.danger) { open(Page.CHECKUP) }
         }
         Spacer(Modifier.height(16.dp))
-        SectionLabel("عن المؤذن", P.muted)
+        SectionLabel("عن أُنْس", P.muted)
         Spacer(Modifier.height(8.dp))
         Panel(padding = PaddingValues(0.dp), gap = 0.dp) {
             NavRow(Icons.Filled.Favorite, "ادعم المطوّر", "اختياري، والتطبيق هيفضل بلا إعلانات", false) { open(Page.SUPPORT) }
@@ -91,7 +91,7 @@ fun SettingsHub(s: AppSettings, open: (Page) -> Unit) {
             NavRow(Icons.Filled.Download, "التحديثات",
                 upd?.let { "إصدار جديد متاح ${Fmt.ar(it.version)}" } ?: "الإصدار الحالي والتحقق من إصدار أحدث",
                 true, subColor = if (upd != null) P.accentText else P.muted, badge = upd != null) { open(Page.UPDATES) }
-            NavRow(Icons.Filled.Info, "حول", "المؤذن ومعلومات عن المطوّر", true) { open(Page.ABOUT) }
+            NavRow(Icons.Filled.Info, "حول", "أُنْس ومعلومات عن المطوّر", true) { open(Page.ABOUT) }
         }
     }
 }
@@ -630,7 +630,7 @@ fun AppearancePage(s: AppSettings, store: Store, back: () -> Unit) {
                 scope.launch { store.set(Store.K.barCountdown, it) }
             }
         }
-        Text("الويدجت: اضغط مطولاً على الشاشة الرئيسية ← الأدوات (Widgets) ← المؤذن.",
+        Text("الويدجت: اضغط مطولاً على الشاشة الرئيسية ← الأدوات (Widgets) ← أُنْس.",
             fontSize = 12.sp, color = P.muted)
     }
 
@@ -692,7 +692,7 @@ private fun BarPreview(s: AppSettings, now: Long) {
                 Icon(Icons.Filled.DarkMode, null, Modifier.size(12.dp), tint = P.on)
             }
             Spacer(Modifier.width(8.dp))
-            Text("المؤذن، مثبّت", fontSize = 12.sp, color = P.muted)
+            Text("أُنْس، مثبّت", fontSize = 12.sp, color = P.muted)
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("${next.prayer.ar} ${Fmt.time(next.time)}", Modifier.weight(1f), fontSize = 16.sp, fontWeight = FontWeight.Bold)

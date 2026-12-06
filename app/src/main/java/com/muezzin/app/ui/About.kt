@@ -80,7 +80,7 @@ fun AboutPage(back: () -> Unit) {
         PageHeader("حول", onBack = back)
 
         Panel(gap = 4.dp) {
-            Text("المؤذن", fontSize = 44.sp, fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold, color = P.accentText)
+            Text("أُنْس", fontSize = 44.sp, fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold, color = P.accentText)
             Text("مواقيت الصلاة والأذان والقبلة", fontSize = 14.sp, color = P.muted)
             if (version.isNotEmpty()) Text("الإصدار ${Fmt.ar(version)}", fontSize = 12.sp, color = P.muted,
                 modifier = Modifier.padding(top = 6.dp))
@@ -89,7 +89,7 @@ fun AboutPage(back: () -> Unit) {
         Panel(gap = 8.dp) {
             SectionLabel("لله")
            Text(
-                "المؤذن معمول لله وحده. مفيهوش إعلانات، ومش ناوي يكون فيه أي مصدر ربح من التطبيق، لا دلوقتي ولا بعدين. أي دعم بيتم تقديمه بيساعد في تغطية تكاليف استمراره. كله لله.",
+                "أُنْس معمول لله وحده. مفيهوش إعلانات، ومش ناوي يكون فيه أي مصدر ربح من التطبيق، لا دلوقتي ولا بعدين. أي دعم بيتم تقديمه بيساعد في تغطية تكاليف استمراره. كله لله.",
                 fontSize = 16.sp,
                 lineHeight = 26.sp,
                 fontWeight = FontWeight.Bold
@@ -149,14 +149,14 @@ fun SupportPage(back: () -> Unit) {
             }
             Text("كن شريكًا في الأجر", fontSize = 24.sp, lineHeight = 34.sp, fontFamily = FontFamily.Serif,
                 fontWeight = FontWeight.Bold, color = P.accentText, textAlign = TextAlign.Center)
-            Text("بدعمك نقدر نستمر في تقديم المؤذن مجانًا للجميع", fontSize = 15.sp, lineHeight = 25.sp,
+            Text("بدعمك نقدر نستمر في تقديم أُنْس مجانًا للجميع", fontSize = 15.sp, lineHeight = 25.sp,
                 color = P.muted, textAlign = TextAlign.Center)
         }
 
         // Support info
         Panel(padding = PaddingValues(0.dp), gap = 0.dp) {
-            SupportInfoRow(Icons.Filled.Favorite, "المؤذن معمول لله وحده",
-                "المؤذن معمول لله وحده، وهيفضل مجانيًا وبدون إعلانات.")
+            SupportInfoRow(Icons.Filled.Favorite, "أُنْس معمول لله وحده",
+                "أُنْس معمول لله وحده، وهيفضل مجانيًا وبدون إعلانات.")
             HorizontalDivider(color = P.line, modifier = Modifier.padding(horizontal = 16.dp))
             SupportInfoRow(Icons.Filled.Storefront, "ليه الدعم؟",
                 "لكن استمرار التطبيق مش بدون تكلفة؛ فيه مصاريف نشر على Google Play، وصيانة وتحديثات دورية.")
@@ -188,7 +188,7 @@ fun SupportPage(back: () -> Unit) {
                     Icon(Icons.Filled.AccountBalanceWallet, null, Modifier.size(24.dp), tint = P.accentText)
                 }
                 Column {
-                    Text("ادعم استمرار المؤذن", fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                    Text("ادعم استمرار أُنْس", fontSize = 18.sp, fontWeight = FontWeight.Bold)
                     Text("مساهمة اختيارية عبر InstaPay", fontSize = 14.sp, color = P.muted)
                 }
             }

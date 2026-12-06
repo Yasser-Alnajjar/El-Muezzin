@@ -74,7 +74,7 @@ private fun UpdateCard(version: String) {
             }
             is Updater.State.Unavailable -> {
                 Text("تعذّر التحقق من Google Play. تقدر تشوف آخر إصدار من صفحة التطبيق على المتجر.", fontSize = 14.sp, color = P.muted)
-                PrimaryButton("افتح المؤذن على Google Play", Icons.Filled.Download) { Updater.openListing(ctx) }
+                PrimaryButton("افتح أُنْس على Google Play", Icons.Filled.Download) { Updater.openListing(ctx) }
                 OutlineButton("تحقق مرة أخرى") { Updater.reset(); Updater.check(ctx) }
             }
         }

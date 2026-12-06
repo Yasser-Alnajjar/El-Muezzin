@@ -73,5 +73,5 @@ jobs:
           cp app/build/outputs/bundle/playRelease/app-play-release.aab "El-Muezzin-${VERSION}.aab"
           gh release create "$GITHUB_REF_NAME" "El-Muezzin-${VERSION}.apk" "El-Muezzin-${VERSION}.aab" \
             --verify-tag \
-            --title "المؤذن ${VERSION}" \
+            --title "أُنْس ${VERSION}" \
             --generate-notes

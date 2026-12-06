@@ -144,7 +144,7 @@ object Notifier {
     fun update(ctx: Context, version: String) = post(
         ctx, ID_UPDATE,
         base(ctx, CH_UPDATE)
-            .setContentTitle("إصدار جديد من المؤذن")
+            .setContentTitle("إصدار جديد من أُنْس")
             .setContentText("الإصدار ${Fmt.ar(version)} متاح، اضغط للتحديث")
             .setAutoCancel(true)
             .setContentIntent(PendingIntent.getActivity(

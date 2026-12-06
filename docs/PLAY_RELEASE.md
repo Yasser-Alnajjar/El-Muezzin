@@ -8,7 +8,7 @@ GitHub can install from Play over it, with no uninstall and no lost data.
 
 | | Value |
 |---|---|
-| applicationId (both flavors) | `io.github.yasseralnajjar.muezzin` |
+| applicationId (both flavors) | `com.yasseralnajjar.muezzin` |
 | Release certificate | `CN=El Muezzin` |
 | Certificate SHA-256 | `35:F7:D5:83:9F:C8:C3:2E:15:73:C7:01:5B:E8:2A:E2:4A:FD:1A:E2:3A:CC:E4:E5:B1:75:9C:1B:EC:16:CF:1A` |
 | Certificate SHA-1 | `62:60:63:CB:0E:D1:07:3E:0B:AB:70:E2:D6:3D:41:98:9A:A2:0D:4C` |
@@ -94,7 +94,7 @@ Release, including `El-Muezzin-1.2.0.aab`, which is the Play bundle. Run `verify
 > ⚠️ This is the step that decides everything. By default Play **generates a new key**, and once the first release is
 > published that can't be undone. Then GitHub and Play installs could never update each other.
 
-1. Play Console → **Create app**: name `المؤذن`, default language Arabic, App, Free.
+1. Play Console → **Create app**: name `أُنْس`, default language Arabic, App, Free.
 2. **Test and release → Testing → Internal testing → Create new release.**
 3. Under *App integrity / Play App Signing*, click **Change app signing key** (not "Use Google-generated key").
 4. Choose **Export and upload a key from Java keystore**.

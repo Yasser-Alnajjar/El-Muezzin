@@ -1,8 +1,8 @@
-# دليل نشر تطبيق المؤذن على Google Play
+# دليل نشر تطبيق أُنْس على Google Play
 
 **الإصدار المستهدف:** `1.2.0`  
-**اسم التطبيق:** المؤذن  
-**Package name:** `io.github.yasseralnajjar.muezzin`  
+**اسم التطبيق:** أُنْس  
+**Package name:** `com.yasseralnajjar.muezzin`  
 **البريد الإلكتروني للدعم:** `yasseralnajjardev@gmail.com`  
 **سياسة الخصوصية:** https://elmuezzin.vercel.app/privacy
 
@@ -192,7 +192,7 @@ https://play.google.com/console/
 ثم:
 
 1. اختر **Create app**.
-2. اسم التطبيق: `المؤذن`.
+2. اسم التطبيق: `أُنْس`.
 3. اللغة الافتراضية: العربية.
 4. نوع التطبيق: App.
 5. التسعير: Free.
@@ -202,7 +202,7 @@ https://play.google.com/console/
 تحقق من أن معرّف الحزمة في المشروع هو:
 
 ```text
-io.github.yasseralnajjar.muezzin
+com.yasseralnajjar.muezzin
 ```
 
 لا تنشئ تطبيقًا جديدًا بمعرّف مختلف. اسم الحزمة هو هوية التطبيق على Android ولا يمكن تغييره لهذا التطبيق بعد إنشائه.
@@ -215,7 +215,7 @@ io.github.yasseralnajjar.muezzin
 
 | الحقل             | القيمة                               |
 | ----------------- | ------------------------------------ |
-| اسم التطبيق       | المؤذن                               |
+| اسم التطبيق       | أُنْس |
 | البريد الإلكتروني | yasseralnajjardev@gmail.com          |
 | سياسة الخصوصية    | https://elmuezzin.vercel.app/privacy |
 | السعر             | مجاني                                |
