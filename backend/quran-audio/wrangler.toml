@@ -1,0 +1,12 @@
+name = "muezzin-quran-audio"
+main = "src/index.js"
+compatibility_date = "2026-11-01"
+
+# Non-secret settings. QF_ENV: "production" (all 114 surahs) or "prelive" (testing: surahs 1 and 2 only).
+[vars]
+QF_ENV = "production"
+QF_SCOPE = "content.audio.read"
+
+# Secrets are NOT stored here. Set them once with:
+#   npx wrangler secret put QF_CLIENT_ID
+#   npx wrangler secret put QF_CLIENT_SECRET

@@ -1,0 +1,9 @@
+{
+  "name": "muezzin-quran-audio",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test test/",
+    "deploy": "npx wrangler deploy"
+  }
+}

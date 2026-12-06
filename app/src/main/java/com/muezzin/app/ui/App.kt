@@ -52,7 +52,7 @@ fun App(store: Store, s: AppSettings) {
     var azkarQuery by rememberSaveable { mutableStateOf("") }
     // The ayahs selected for copy/share. Lives here, not in the reader, so it survives moving to another surah.
     var quranSel by remember { mutableStateOf<QuranSelection?>(null) }
-    var quranTab by rememberSaveable { mutableIntStateOf(0) } // 0 = المصحف, 1 = المحفوظات
+    var quranTab by rememberSaveable { mutableIntStateOf(0) } // 0 = المصحف, 1 = المحفوظات, 2 = التحميلات
 
     val notifPerm = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
         Scheduler.scheduleAll(ctx, s)

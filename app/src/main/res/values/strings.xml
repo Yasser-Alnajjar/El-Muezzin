@@ -1,3 +1,4 @@
 <resources>
     <string name="app_name">المؤذن</string>
+    <string name="quran_playback_channel">تلاوة القرآن</string>
 </resources>

@@ -19,6 +19,7 @@ class AdhanService : Service() {
     private var session: MediaSession? = null
     private var wake: PowerManager.WakeLock? = null
     private var prayer: Prayer? = null
+    private var focus: android.media.AudioFocusRequest? = null
 
     override fun onBind(i: Intent?): IBinder? = null
 
@@ -145,6 +146,21 @@ class AdhanService : Service() {
         }.getOrDefault(false)
         // Chosen -> Minshawi -> system tone
         if (!tryPlay(soundId) && !tryPlay(Sounds.DEFAULT) && !tryPlay(Sounds.SYSTEM)) stopAdhan()
+        else holdFocus(attrs)
+    }
+
+    /**
+     * Takes the audio for the length of the adhan: a Quran recitation (or another app's audio) holds still while it plays
+     * and carries on from the same place when it ends. The adhan plays even if the request is refused (it never was before).
+     */
+    private fun holdFocus(attrs: AudioAttributes) {
+        val am = getSystemService(android.media.AudioManager::class.java)
+        val req = android.media.AudioFocusRequest.Builder(android.media.AudioManager.AUDIOFOCUS_GAIN_TRANSIENT)
+            .setAudioAttributes(attrs)
+            // Losing it does not stop the adhan: a call is handled by the call watch, and other sounds do not end the adhan
+            .setOnAudioFocusChangeListener { }
+            .build()
+        if (runCatching { am.requestAudioFocus(req) }.getOrNull() == android.media.AudioManager.AUDIOFOCUS_REQUEST_GRANTED) focus = req
     }
 
     /**
@@ -196,6 +212,8 @@ class AdhanService : Service() {
         volumeReceiver?.let { runCatching { unregisterReceiver(it) } }; volumeReceiver = null
         runCatching { player?.stop() }
         player?.release(); player = null
+        focus?.let { f -> runCatching { getSystemService(android.media.AudioManager::class.java).abandonAudioFocusRequest(f) } }
+        focus = null
         session?.release(); session = null
         wake?.takeIf { it.isHeld }?.release(); wake = null
     }

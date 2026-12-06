@@ -43,6 +43,8 @@ import kotlinx.coroutines.launch
 private fun iconFor(id: String): ImageVector = when (id) {
     "morning" -> Icons.Filled.WbSunny
     "evening" -> Icons.Filled.WbTwilight
+    "sleep" -> Icons.Filled.Bedtime
+    "wake" -> Icons.Filled.Alarm
     "prayer" -> Icons.Filled.SelfImprovement
     "after" -> Icons.Filled.CheckCircle
     "wudu" -> Icons.Filled.WaterDrop

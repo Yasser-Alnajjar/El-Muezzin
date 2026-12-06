@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <!-- The app works fully offline; internet is used only by the GitHub build's in-app updater (its install permission lives in src/github) -->
+    <!-- The app works fully offline; internet is used by the GitHub build's in-app updater (its install permission lives in src/github)
+         and, only when the user asks, to download Quran recitations (AlQuran Cloud) and Tafsir books (Quranpedia) for offline use -->
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
@@ -20,6 +21,8 @@
 
     <application
         android:allowBackup="true"
+        android:fullBackupContent="@xml/backup_rules"
+        android:dataExtractionRules="@xml/data_extraction_rules"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
         android:supportsRtl="true"
@@ -128,6 +131,17 @@
             android:name=".AdhanService"
             android:exported="false"
             android:foregroundServiceType="mediaPlayback" />
+
+        <!-- Quran recitation in the background with its media notification; exported so the system media controls,
+             the lock screen and Bluetooth/headset buttons can reach its media session -->
+        <service
+            android:name=".QuranPlaybackService"
+            android:exported="true"
+            android:foregroundServiceType="mediaPlayback">
+            <intent-filter>
+                <action android:name="androidx.media3.session.MediaSessionService" />
+            </intent-filter>
+        </service>
 
         <!-- Changes the ringer for a moment as a foreground service: newer Android ignores ringer changes from the background -->
         <service

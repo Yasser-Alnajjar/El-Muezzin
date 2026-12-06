@@ -168,6 +168,10 @@ class Store(context: Context) {
         val quranScroll = booleanPreferencesKey("quran_scroll")
         val quranMarks = stringPreferencesKey("quran_bookmarks")
         val quranRanges = stringPreferencesKey("quran_ranges")
+        /** The reciter new Quran audio downloads use (see [Reciter.encode]); changing it never touches downloaded files. */
+        val quranReciter = stringPreferencesKey("quran_audio_reciter")
+        /** The Tafsir book shown first (a Quranpedia book id); changing it never deletes another downloaded book. */
+        val tafsirBook = intPreferencesKey("tafsir_book")
     }
 
     val flow: Flow<AppSettings> = ds.data.map { p ->
@@ -344,6 +348,17 @@ class Store(context: Context) {
     suspend fun removeQuranRange(b: AyahRangeBookmark) = ds.edit { it[K.quranRanges] = AyahRanges.encode(AyahRanges.remove(AyahRanges.decode(it[K.quranRanges]), b)) }
 
     suspend fun setQuranLast(surah: Int, ayah: Int) = set(K.quranLast, "$surah:$ayah")
+
+    /**
+     * The preferred reciter for Quran audio downloads, or null until the user picks one. An excluded reciter, or one from the
+     * earlier provider (numeric id), saved earlier reads as no choice; their downloaded files are untouched.
+     */
+    val quranReciter: Flow<Reciter?> = ds.data.map { p -> Reciter.decode(p[K.quranReciter])?.takeUnless { ReciterExclusion.excludes(it) || it.legacy } }
+    suspend fun setQuranReciter(r: Reciter) { if (!ReciterExclusion.excludes(r) && !r.legacy) set(K.quranReciter, r.encode()) }
+
+    /** The Tafsir book the reader opens first, or null until the user picks one. */
+    val tafsirBook: Flow<Int?> = ds.data.map { p -> p[K.tafsirBook] }
+    suspend fun setTafsirBook(id: Int) = set(K.tafsirBook, id)
 
     suspend fun setAzkarTextSize(v: Int) = set(K.azkarSize, v.coerceIn(AZKAR_SIZE_MIN, AZKAR_SIZE_MAX))
 
