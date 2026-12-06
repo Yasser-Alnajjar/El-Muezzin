@@ -3,6 +3,10 @@
 The step-by-step guide for the first upload. The store texts and the Play Console content answers are in
 [PLAY_STORE.md](PLAY_STORE.md) and [store_listing.md](store_listing.md).
 
+> **Update (after 1.3.0):** the `github`/`play` flavors were removed. There is one build; it updates **only through Google
+> Play**, and the GitHub updater (`app/src/github`) no longer exists. GitHub Releases are dev-testing pre-releases only.
+> Build with `bundleRelease` / `assembleRelease`. Mentions of the two flavors below describe the 1.2.0 setup.
+
 **Goal:** the Play app is signed with the **same certificate** as the GitHub APKs, so people who installed from
 GitHub can install from Play over it, with no uninstall and no lost data.
 
@@ -33,7 +37,7 @@ in step 5.9, don't assume it.
 | The GitHub updater, unchanged, only in the `github` flavor | `app/src/github/` |
 | Play flavor: no `REQUEST_INSTALL_PACKAGES`, no self-update code; updates through Google Play In-App Updates, or the Play listing as a fallback | `app/src/play/` |
 | `targetSdk`/`compileSdk` 36, R8 minify and resource shrinking; the R8 mapping is packed into the AAB automatically | `app/build.gradle.kts` |
-| CI builds `assembleGithubRelease` + `bundlePlayRelease` on every `vX.Y.Z` tag | `.github/workflows/build.yml` |
+| CI builds `assembleRelease` + `bundleRelease` on every `vX.Y.Z` tag | `.github/workflows/build.yml` |
 | Scripts: build + verify, verify only, export the key for Play | `tools/play/` |
 | Keys, PEPK files and release binaries are git-ignored | `.gitignore` |
 | Store graphics and texts | `docs/store/`, `docs/store_listing.md` |
@@ -72,18 +76,18 @@ export KEYSTORE_PATH=~/muezzin-release.jks KEY_ALIAS=muezzin
 tools/play/build-play-release.sh 1.2.0        # versionCode 10200; asks for both passwords (hidden input)
 ```
 
-The script builds `bundlePlayRelease` and `assembleGithubRelease` with the same `versionCode` rule as CI, then checks
+The script builds `bundleRelease` and `assembleRelease` with the same `versionCode` rule as CI, then checks
 that both are signed with the release certificate. It stops with an error on a mismatch. Output:
 
-- `app/build/outputs/bundle/playRelease/app-play-release.aab`: **upload this one**
-- `app/build/outputs/apk/github/release/app-github-release.apk`: the matching GitHub APK
+- `app/build/outputs/bundle/release/app-release.aab`: **upload this one**
+- `app/build/outputs/apk/release/app-release.apk`: the matching GitHub APK
 
 To check any file again by hand:
 
 ```bash
-tools/play/verify-signing.sh app/build/outputs/bundle/playRelease/app-play-release.aab
-keytool -printcert -jarfile app/build/outputs/bundle/playRelease/app-play-release.aab | grep SHA256
-/opt/homebrew/share/android-commandlinetools/build-tools/36.0.0/apksigner verify --print-certs app/build/outputs/apk/github/release/app-github-release.apk
+tools/play/verify-signing.sh app/build/outputs/bundle/release/app-release.aab
+keytool -printcert -jarfile app/build/outputs/bundle/release/app-release.aab | grep SHA256
+/opt/homebrew/share/android-commandlinetools/build-tools/36.0.0/apksigner verify --print-certs app/build/outputs/apk/release/app-release.apk
 ```
 
 *Alternative:* push the tag `v1.2.0`. CI builds the same files, signed from the secrets, and publishes the GitHub
@@ -140,7 +144,7 @@ roll out; Internal testing may let you upload and save first. Fill them in as Pl
 
 ## 7. App content (Policy → App content): fill in once
 
-These answers come from the **Play build's merged manifest** (`processPlayReleaseManifest`), `app/build.gradle.kts`
+These answers come from the **Play build's merged manifest** (`processReleaseManifest`), `app/build.gradle.kts`
 dependencies and the code. Each row says how sure it is:
 
 - **Code-verified:** follows from the manifest/code as it is today.

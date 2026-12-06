@@ -8,8 +8,7 @@
 ### متى يتصل التطبيق بالإنترنت
 - **تلاوات القرآن:** عند اختيار قارئ أو تحميل تلاوة، من `api.alquran.cloud` و`cdn.islamic.network`. الملفات تُحفظ على جهازك وتشتغل بعد كده من غير إنترنت.
 - **التفسير:** عند تحميل كتاب تفسير، من `quranpedia.net`، ويُحفظ على جهازك ليُقرأ من غير إنترنت.
-- **نسخة GitHub فقط:** للتحقق من وجود تحديث، وقراءة ملاحظات الإصدار، وتحميل التحديث من صفحة الإصدارات على GitHub. التثبيت يتم بموافقتك.
-- **نسخة Google Play:** التحديثات تتم عن طريق متجر Google Play.
+- **التحديثات:** تتم عن طريق متجر Google Play فقط. التطبيق لا يحمّل أو يثبّت أي تحديث بنفسه.
 
 هذه الطلبات لا تحتوي على أي معلومات عنك، فقط اسم الملف أو السورة المطلوبة. لكن مثل أي اتصال بالإنترنت، الخادم يستقبل عنوان IP الخاص بجهازك، ويخضع لسياسة الخصوصية الخاصة به.
 
@@ -19,7 +18,6 @@
 - **المنبّهات الدقيقة والتشغيل عند بدء الجهاز:** ليرفع الأذان في وقته بالضبط، ويعيد ضبط المنبّهات بعد إعادة تشغيل الجهاز.
 - **التشغيل في الخلفية:** لتشغيل الأذان وتلاوات القرآن وشاشة الهاتف مقفولة.
 - **الوصول لوضع «عدم الإزعاج» (اختياري):** لكتم الأذان في أوقات الهدوء التي تحددها.
-- **تثبيت التطبيقات (نسخة GitHub فقط):** لتثبيت التحديث الذي حمّلته.
 
 ### بياناتك على جهازك
 - **الإعدادات وسجل الصلوات وأصوات الأذان التي تضيفها:** تُحفظ على جهازك فقط. الملف الذي تختاره كصوت أذان يُنسخ داخل التطبيق ولا يُرفع لأي مكان.
@@ -32,8 +30,7 @@
 
 - **Quran recitations:** the reciter list and audio from `api.alquran.cloud` and `cdn.islamic.network`, saved on your device for offline playback.
 - **Tafsir:** books from `quranpedia.net`, saved on your device for offline reading.
-- **GitHub version only:** checking for updates, release notes and update downloads from GitHub Releases; installing needs your approval.
-- **Google Play version:** updated through Google Play.
+- **Updates:** only through Google Play; the app never downloads or installs updates itself.
 
 These requests carry no information about you; as with any connection, the server sees your IP address and is subject to its own privacy policy.
 

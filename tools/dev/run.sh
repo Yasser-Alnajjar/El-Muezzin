@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Builds the GitHub debug app, installs it on the running emulator/device (keeping the app's data) and opens it.
+# Builds the debug app, installs it on the running emulator/device (keeping the app's data) and opens it.
 #
 # The installed app may have a higher versionCode than a local debug build (e.g. 10200 from a release), and Android
 # refuses a downgrade. So the build uses the installed versionCode when it is higher: `adb install -r` is then a normal
@@ -10,7 +10,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 PKG="com.yasseralnajjar.muezzin"
-APK="app/build/outputs/apk/github/debug/app-github-debug.apk"
+APK="app/build/outputs/apk/debug/app-debug.apk"
 DEFAULT_CODE=28
 
 device=""
@@ -25,7 +25,7 @@ if [ -z "$code" ]; then
   fi
 fi
 echo "Building with versionCode $code"
-VERSION_CODE=$code ./gradlew :app:assembleGithubDebug
+VERSION_CODE=$code ./gradlew :app:assembleDebug
 
 if [ -z "$device" ]; then
   echo "Built: $APK"

@@ -13,7 +13,7 @@ android {
         applicationId = "com.yasseralnajjar.muezzin"
         minSdk = 26
         targetSdk = 36
-        // Set by the GitHub workflow from the release tag (vX.Y.Z); local builds use these defaults
+        // Set from the release version (vX.Y.Z) by the release scripts / GitHub workflow; local builds use these defaults
         versionCode = (System.getenv("VERSION_CODE") ?: "28").toInt()
         versionName = System.getenv("VERSION_NAME") ?: "1.0.28"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
@@ -30,14 +30,6 @@ android {
                 keyPassword = System.getenv("KEY_PASSWORD")
             }
         }
-    }
-
-    // Two distributions of the same app: "github" (APK on GitHub Releases, updates itself from GitHub) and
-    // "play" (AAB for Google Play, updates only through Google Play). Everything else is shared in src/main.
-    flavorDimensions += "store"
-    productFlavors {
-        create("github") { dimension = "store"; isDefault = true }
-        create("play") { dimension = "store" }
     }
 
     buildTypes {
@@ -87,8 +79,8 @@ dependencies {
     // Quran recitation in the background: a MediaSessionService gives the media notification, lock-screen and headset
     // controls; it wraps the app's own player (no second audio engine)
     implementation("androidx.media3:media3-session:1.8.0")
-    // Google Play In-App Updates: Play build only
-    "playImplementation"("com.google.android.play:app-update:2.1.0")
+    // Updates come only from Google Play (Play In-App Updates). GitHub Releases are dev-testing builds and never update the app.
+    implementation("com.google.android.play:app-update:2.1.0")
     testImplementation("junit:junit:4.13.2")
     // Android's org.json is a stub in local unit tests; the real one lets the API-response parsing be tested
     testImplementation("org.json:json:20240303")

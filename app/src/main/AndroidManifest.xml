@@ -1,8 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <!-- The app works fully offline; internet is used by the GitHub build's in-app updater (its install permission lives in src/github)
-         and, only when the user asks, to download Quran recitations (AlQuran Cloud) and Tafsir books (Quranpedia) for offline use -->
+    <!-- The app works fully offline; internet is used only when the user asks to download Quran recitations (AlQuran Cloud) and Tafsir books (Quranpedia) for offline use -->
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />

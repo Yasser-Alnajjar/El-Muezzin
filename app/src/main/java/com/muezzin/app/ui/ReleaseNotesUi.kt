@@ -26,7 +26,7 @@ import androidx.compose.ui.unit.sp
 import com.muezzin.app.Fmt
 import com.muezzin.app.ReleaseNotes
 
-// Release-notes cards shared by the Updates page of both builds (GitHub and Google Play).
+// Release-notes cards shown on the Updates page.
 
 /** "What's new": the notes of the installed release (bundled, offline). */
 @Composable

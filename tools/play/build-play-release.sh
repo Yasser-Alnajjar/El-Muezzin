@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Builds the Google Play AAB (and the matching GitHub APK) signed with the existing release keystore, then verifies both.
+# Builds the Google Play AAB (and the matching dev-testing APK) signed with the existing release keystore, then verifies both.
 # Usage: tools/play/build-play-release.sh <version, e.g. 1.2.0>
 #
 # Needs KEYSTORE_PATH and KEY_ALIAS in the environment; asks for the two passwords if they aren't set.
@@ -22,10 +22,10 @@ export KEYSTORE_PATH KEY_ALIAS KEYSTORE_PASSWORD KEY_PASSWORD
 
 echo "Building $VERSION_NAME (versionCode $VERSION_CODE)…"
 cd "$ROOT"
-./gradlew clean bundlePlayRelease assembleGithubRelease --no-daemon
+./gradlew clean bundleRelease assembleRelease --no-daemon
 
-AAB="$ROOT/app/build/outputs/bundle/playRelease/app-play-release.aab"
-APK="$ROOT/app/build/outputs/apk/github/release/app-github-release.apk"
+AAB="$ROOT/app/build/outputs/bundle/release/app-release.aab"
+APK="$ROOT/app/build/outputs/apk/release/app-release.apk"
 echo; "$ROOT/tools/play/verify-signing.sh" "$AAB"
 echo; "$ROOT/tools/play/verify-signing.sh" "$APK"
 
@@ -34,4 +34,4 @@ if unzip -l "$AAB" | grep -q "proguard.map"; then echo; echo "R8 mapping is incl
 
 echo
 echo "Upload to Play Console: $AAB"
-echo "GitHub APK (same certificate): $APK"
+echo "Dev-testing APK (same certificate): $APK"

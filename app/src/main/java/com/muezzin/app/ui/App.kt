@@ -60,13 +60,9 @@ fun App(store: Store, s: AppSettings) {
     LaunchedEffect(Unit) {
         if (Build.VERSION.SDK_INT >= 33) notifPerm.launch(Manifest.permission.POST_NOTIFICATIONS)
     }
-    // Update badge, periodic background check, and opening the Updates page from the notification
+    // Update badge: asks Google Play once when the app opens
     val pendingUpdate by Updater.pending.collectAsState()
-    val openUpdates by Updater.openRequest.collectAsState()
     LaunchedEffect(Unit) { Updater.start(ctx) }
-    LaunchedEffect(openUpdates) {
-        if (openUpdates) { tab = Tab.SETTINGS; pageStack = intArrayOf(Page.UPDATES.ordinal); Updater.openRequest.value = false }
-    }
     // Any settings change reschedules and refreshes the pinned bar and widgets
     LaunchedEffect(s) { Scheduler.scheduleAll(ctx, s) }
 

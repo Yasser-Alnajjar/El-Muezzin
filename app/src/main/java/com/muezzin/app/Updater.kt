@@ -15,9 +15,9 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
 /**
- * Google Play build: updates come only from Google Play, through Play In-App Updates (immediate flow).
+ * App updates come only from Google Play, through Play In-App Updates (immediate flow).
  * Nothing is downloaded or installed by the app itself; if Play can't run the flow, the user is sent to the app's Play listing.
- * Same public surface the shared UI uses as the GitHub build's Updater: [pending], [openRequest], [start].
+ * APKs on GitHub Releases are for dev testing only: on them Play answers "unavailable" and the listing button is shown.
  */
 object Updater {
     /** A newer version Google Play offers; [version] is derived from the versionCode with the same rule as the build workflow. */
@@ -42,13 +42,10 @@ object Updater {
     private val _pending = MutableStateFlow<Newer?>(null)
     val pending: StateFlow<Newer?> = _pending
 
-    /** Kept for the shared UI (the GitHub build's update notification sets it); the Play build posts no update notifications. */
-    val openRequest = MutableStateFlow(false)
-
     private val immediate get() = AppUpdateOptions.defaultOptions(AppUpdateType.IMMEDIATE)
 
     fun currentCode(ctx: Context): Int =
-        runCatching { ctx.packageManager.getPackageInfo(ctx.packageName, 0).longVersionCode.toInt() }.getOrDefault(0)
+        runCatching { androidx.core.content.pm.PackageInfoCompat.getLongVersionCode(ctx.packageManager.getPackageInfo(ctx.packageName, 0)).toInt() }.getOrDefault(0)
 
     /** Called when the app opens: asks Play (a local call to the Play Store app) whether a newer version exists, for the badge. */
     fun start(ctx: Context) = check(ctx)

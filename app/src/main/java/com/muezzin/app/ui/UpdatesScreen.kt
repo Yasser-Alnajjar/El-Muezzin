@@ -23,7 +23,7 @@ import com.muezzin.app.Fmt
 import com.muezzin.app.ReleaseNotes
 import com.muezzin.app.Updater
 
-/** "Updates" page of the Google Play build: current version, and updating through Google Play only. */
+/** "Updates" page: current version, and updating through Google Play only. */
 @Composable
 fun UpdatesPage(back: () -> Unit) {
     val ctx = LocalContext.current

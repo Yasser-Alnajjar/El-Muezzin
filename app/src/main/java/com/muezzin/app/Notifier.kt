@@ -35,14 +35,13 @@ object Notifier {
     const val CH_BAR = "bar_lock"
     private const val CH_BAR_OLD = "bar"
     const val CH_QUIET = "quiet"
-    const val CH_UPDATE = "update"
+    private const val CH_UPDATE = "update" // removed channel, deleted on upgrade
 
     const val ID_ADHAN = 1
     const val ID_BAR = 2
     const val ID_FRIDAY = 300
     const val ID_KAHF = 301
     const val ID_SUHOOR = 302
-    const val ID_UPDATE = 303
     const val ID_QIYAM = 304
 
     private const val ACCENT = 0xFF6D4DF6.toInt()
@@ -67,6 +66,8 @@ object Notifier {
         // Migrate away from the old silent channel unless the user blocked it on purpose: then we keep respecting that choice
         val migrateBar = !oldBarBlocked(nm)
         if (migrateBar) nm.deleteNotificationChannel(CH_BAR_OLD)
+        // Updates come only from Google Play now: the old update-notification channel is removed
+        nm.deleteNotificationChannel(CH_UPDATE)
         nm.notificationChannels
             .filter { it.id.startsWith(REMINDER_PREFIX) && it.id != CH_PRAYER_REMINDER }
             .forEach { nm.deleteNotificationChannel(it.id) }
@@ -94,7 +95,6 @@ object Notifier {
                 NotificationChannel(CH_QUIET, "كتم الموبايل", NotificationManager.IMPORTANCE_LOW).apply {
                     setSound(null, null); enableVibration(false); setShowBadge(false)
                 },
-                NotificationChannel(CH_UPDATE, "تحديثات التطبيق", NotificationManager.IMPORTANCE_DEFAULT),
             )
         )
         if (migrateBar) nm.createNotificationChannel(
@@ -138,24 +138,6 @@ object Notifier {
             ctx, 410 + 1, Intent(ctx, AlarmReceiver::class.java).setAction(AlarmReceiver.ACTION_QUIET),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
-    )
-
-    /** A new app version is available; tapping opens the Updates page. */
-    fun update(ctx: Context, version: String) = post(
-        ctx, ID_UPDATE,
-        base(ctx, CH_UPDATE)
-            .setContentTitle("إصدار جديد من أُنْس")
-            .setContentText("الإصدار ${Fmt.ar(version)} متاح، اضغط للتحديث")
-            .setAutoCancel(true)
-            .setContentIntent(PendingIntent.getActivity(
-                ctx, 303, Intent(ctx, LauncherIcon.activityClass(ctx))
-                    // A distinct action + singleTop/clearTop so a running app gets onNewIntent (the extra is otherwise dropped)
-                    .setAction(MainActivity.ACTION_OPEN_UPDATES)
-                    .putExtra(MainActivity.EXTRA_OPEN_UPDATES, true)
-                    .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP),
-                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
-            ))
-            .build()
     )
 
     /** Shown for the moment QuietService needs to be a foreground service while it changes the ringer. */

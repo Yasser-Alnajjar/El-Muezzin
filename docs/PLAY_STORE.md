@@ -34,21 +34,16 @@
 - وصف قصير (80 حرف) وطويل بدون حشو كلمات مفتاحية أو ادعاءات مثل «الأفضل/رقم 1».
 - النصوص الجاهزة وقائمة اللقطات المطلوبة ومواصفاتها: **[store_listing.md](store_listing.md)**.
 
-## نسختان من نفس التطبيق (Product flavors)
-| | `github` (APK على GitHub Releases) | `play` (AAB على Google Play) |
-|---|---|---|
-| البناء | `assembleGithubRelease` | `bundlePlayRelease` |
-| التحديث | المحدِّث الحالي من GitHub بدون أي تغيير: فحص دوري، إشعار، تحميل وتثبيت الـAPK | Google Play In-App Updates (تحديث فوري immediate)، ولو ماينفعش يفتح صفحة التطبيق على المتجر |
-| `REQUEST_INSTALL_PACKAGES` | موجودة | **غير موجودة** |
-| `Updater` / `RemoteNotes` / `UpdateJobService` / `InstallResultReceiver` | موجودة (`app/src/github`) | **غير موجودة**؛ بدلها `app/src/play` |
-
-- الكود المشترك كله في `app/src/main`؛ كروت ملاحظات الإصدار المشتركة في `ui/ReleaseNotesUi.kt`.
-- نفس `applicationId` (`com.yasseralnajjar.muezzin`) للنسختين.
-- نسخة Play: صفحة «التحديثات» تسأل Google Play عن إصدار أحدث (وده اللي بيظهر النقطة على تبويب الإعدادات)، وزر «حدّث من Google Play» يفتح شاشة التحديث بتاعة Play. لو التطبيق مش متثبّت من Play (مثلاً نسخة اختبار محلية) أو Play مش متاح، يظهر زر يفتح صفحة التطبيق على المتجر.
+## التحديثات: Google Play فقط
+- نسخة واحدة من التطبيق (مفيش product flavors). البناء: `bundleRelease` (AAB للمتجر) و`assembleRelease` (APK).
+- التحديثات بتتم من Google Play فقط عن طريق Google Play In-App Updates (تحديث فوري immediate)، ولو ماينفعش يفتح صفحة التطبيق على المتجر.
+- مفيش أي كود تحديث من GitHub، ولا `REQUEST_INSTALL_PACKAGES`.
+- GitHub Releases بتطلع كـ pre-release لـ dev testing بس (APK + AAB من نفس الـtag)، ومش قناة توزيع للمستخدمين.
+- صفحة «التحديثات» تسأل Google Play عن إصدار أحدث (وده اللي بيظهر النقطة على تبويب الإعدادات)، وزر «حدّث من Google Play» يفتح شاشة التحديث بتاعة Play. لو التطبيق مش متثبّت من Play (مثلاً APK الـdev testing) أو Play مش متاح، يظهر زر يفتح صفحة التطبيق على المتجر.
 - اختبار In-App Updates لازم يكون من نسخة متثبّتة من Play (Internal testing / Internal app sharing)؛ من نسخة مثبّتة يدوياً هيظهر «تعذّر التحقق من Google Play».
 
 ## ما تم تعديله في الكود لتفادي الرفض
-- إزالة المحدِّث الذاتي من GitHub و`REQUEST_INSTALL_PACKAGES` من نسخة Play (سياسة Device and Network Abuse تمنع التطبيق من تحديث نفسه من خارج Play).
+- إزالة المحدِّث الذاتي من GitHub و`REQUEST_INSTALL_PACKAGES` من التطبيق كله (سياسة Device and Network Abuse تمنع التطبيق من تحديث نفسه من خارج Play).
 - المنبّهات الدقيقة: `USE_EXACT_ALARM` موجودة (و`SCHEDULE_EXACT_ALARM` حتى Android 12L فقط) لأن `setAlarmClock` يحتاجها على Android 12+. لازم تملا نموذج **Exact alarm** في App content؛ لو جوجل رفضت بسبب الإذن ده، هنتعامل معاه وقتها.
 - إزالة `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` (مقيّدة) واستبدالها بفتح شاشة إعدادات البطارية.
 - `targetSdk/compileSdk = 36` (مطلوب للتطبيقات الجديدة بعد 31 أغسطس 2026).

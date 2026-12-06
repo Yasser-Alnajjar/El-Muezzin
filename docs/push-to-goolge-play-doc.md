@@ -1,5 +1,8 @@
 # دليل نشر تطبيق أُنْس على Google Play
 
+> **تحديث (بعد 1.3.0):** اتشالت نسختي `github` و`play`. بقى في بناء واحد بيتحدّث **من Google Play فقط**، ومفيش أي آلية تحديث من GitHub.
+> إصدارات GitHub بقت pre-release لـ dev testing بس. البناء بـ `bundleRelease` / `assembleRelease`. أي كلام تحت عن نسخة GitHub وآلية تحديثها يخص إعداد 1.2.0.
+
 **الإصدار المستهدف:** `1.2.0`  
 **اسم التطبيق:** أُنْس  
 **Package name:** `com.yasseralnajjar.muezzin`  
@@ -45,7 +48,7 @@
 ### ملف Google Play
 
 ```text
-app/build/outputs/bundle/playRelease/app-play-release.aab
+app/build/outputs/bundle/release/app-release.aab
 ```
 
 هذا هو الملف الذي يُرفع إلى Google Play Console.
@@ -53,7 +56,7 @@ app/build/outputs/bundle/playRelease/app-play-release.aab
 ### ملف GitHub
 
 ```text
-app/build/outputs/apk/github/release/app-github-release.apk
+app/build/outputs/apk/release/app-release.apk
 ```
 
 هذا ملف APK الخاص بتوزيع GitHub، وليس الملف المطلوب لرفع التطبيق إلى Google Play.
@@ -159,7 +162,7 @@ tools/play/build-play-release.sh 1.2.0
 
 ```bash
 tools/play/verify-signing.sh \
-  app/build/outputs/bundle/playRelease/app-play-release.aab
+  app/build/outputs/bundle/release/app-release.aab
 ```
 
 البصمة المتوقعة:
@@ -300,7 +303,7 @@ com.yasseralnajjar.muezzin
 3. ارفع الملف:
 
 ```text
-app/build/outputs/bundle/playRelease/app-play-release.aab
+app/build/outputs/bundle/release/app-release.aab
 ```
 
 4. اسم الإصدار: `1.2.0`.

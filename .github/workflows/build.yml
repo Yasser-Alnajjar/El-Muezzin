@@ -1,6 +1,7 @@
 name: Build APK
 
-# Runs ONLY when a version tag (vX.Y.Z) is pushed: builds, signs, and publishes the GitHub Release. Normal pushes do nothing.
+# Runs ONLY when a version tag (vX.Y.Z) is pushed: builds, signs, and publishes a GitHub pre-release for dev testing.
+# Users get updates only from Google Play; the app never checks GitHub for updates. Normal pushes do nothing.
 on:
   push:
     tags: ['v*']
@@ -19,8 +20,8 @@ jobs:
           java-version: 17
       - uses: gradle/actions/setup-gradle@v4
 
-      # The version comes from the tag: v1.0.23 -> versionName 1.0.23, versionCode 23; v1.1.0 -> versionCode 10100 (the code must always increase,
-      # because the in-app updater compares it with the installed versionCode).
+      # The version comes from the tag: v1.0.23 -> versionName 1.0.23, versionCode 23; v1.1.0 -> versionCode 10100 (the code must always increase:
+      # Android and Google Play refuse a lower versionCode).
       - name: Resolve version
         run: |
           if [[ ! "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
@@ -45,33 +46,34 @@ jobs:
             echo "::warning::KEYSTORE_BASE64 غير موجود؛ سيُوقَّع الـAPK بمفتاح debug."
           fi
 
-      # github flavor -> APK with the GitHub updater; play flavor -> AAB for Google Play (updates through Play only)
+      # One build: APK for dev testing, AAB for Google Play (the app updates through Google Play only)
       - name: Build release APK and AAB
         env:
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
-        run: ./gradlew assembleGithubRelease bundlePlayRelease --no-daemon
+        run: ./gradlew assembleRelease bundleRelease --no-daemon
 
       - uses: actions/upload-artifact@v4
         with:
           name: El-Muezzin-apk
-          path: app/build/outputs/apk/github/release/app-github-release.apk
+          path: app/build/outputs/apk/release/app-release.apk
 
       - uses: actions/upload-artifact@v4
         with:
           name: El-Muezzin-aab
-          path: app/build/outputs/bundle/playRelease/app-play-release.aab
+          path: app/build/outputs/bundle/release/app-release.aab
 
-      # Publish a GitHub Release with the APK and AAB
+      # Publish a GitHub pre-release with the APK and AAB (dev testing only, not a distribution channel)
       - name: Publish GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           VERSION="${GITHUB_REF_NAME#v}"
-          cp app/build/outputs/apk/github/release/app-github-release.apk "El-Muezzin-${VERSION}.apk"
-          cp app/build/outputs/bundle/playRelease/app-play-release.aab "El-Muezzin-${VERSION}.aab"
+          cp app/build/outputs/apk/release/app-release.apk "El-Muezzin-${VERSION}.apk"
+          cp app/build/outputs/bundle/release/app-release.aab "El-Muezzin-${VERSION}.aab"
           gh release create "$GITHUB_REF_NAME" "El-Muezzin-${VERSION}.apk" "El-Muezzin-${VERSION}.aab" \
             --verify-tag \
-            --title "أُنْس ${VERSION}" \
+            --prerelease \
+            --title "أُنْس ${VERSION} (dev testing)" \
             --generate-notes
