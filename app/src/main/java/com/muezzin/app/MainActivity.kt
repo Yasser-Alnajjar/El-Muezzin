@@ -48,6 +48,8 @@ open class MainActivity : ComponentActivity() {
         Notifier.ensureChannels(this)
         Quiet.restoreIfExpired(this)
         val store = Store(this)
+        // A reminder notification opens the app on its azkar category; not repeated after rotation
+        val openAzkar = if (savedInstanceState == null) intent?.getStringExtra(Notifier.EXTRA_OPEN_AZKAR) else null
         setContent {
             val settings by store.flow.collectAsState(initial = null)
             val s = settings ?: return@setContent
@@ -68,7 +70,7 @@ open class MainActivity : ComponentActivity() {
                 // The intro overlay shows once per app launch (not repeated on screen rotation)
                 var showIntro by rememberSaveable { mutableStateOf(savedInstanceState == null) }
                 Box {
-                    App(store, s)
+                    App(store, s, openAzkar)
                     if (showIntro) Intro(s.colorTheme) { showIntro = false }
                 }
             }

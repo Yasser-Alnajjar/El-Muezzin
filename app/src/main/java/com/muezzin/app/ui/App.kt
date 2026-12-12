@@ -40,13 +40,13 @@ enum class Tab(val label: String) { TIMES("المواقيت"), AZKAR("القرا
 enum class Page { LOCATION, ADHAN, AUDIO, REMINDERS, APPEARANCE, RAMADAN, ABOUT, SUPPORT, UPDATES, CHECKUP }
 
 @Composable
-fun App(store: Store, s: AppSettings) {
+fun App(store: Store, s: AppSettings, openAzkar: String? = null) {
     val ctx = LocalContext.current
-    var tab by rememberSaveable { mutableStateOf(Tab.TIMES) }
+    var tab by rememberSaveable { mutableStateOf(if (openAzkar != null) Tab.AZKAR else Tab.TIMES) }
     // Stack of open sub-pages
     var pageStack by rememberSaveable { mutableStateOf(intArrayOf()) }
     val page: Page? = pageStack.lastOrNull()?.let { Page.values()[it] }
-    var azkarCat by rememberSaveable { mutableStateOf<String?>(null) }
+    var azkarCat by rememberSaveable { mutableStateOf<String?>(openAzkar) }
     // The two searches keep their own text, so it is still there after opening a result and coming back
     var quranQuery by rememberSaveable { mutableStateOf("") }
     var azkarQuery by rememberSaveable { mutableStateOf("") }

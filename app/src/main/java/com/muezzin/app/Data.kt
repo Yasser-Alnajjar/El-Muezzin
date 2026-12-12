@@ -101,6 +101,15 @@ data class AppSettings(
     val qiyamOn: Boolean = false,
     val qiyamAuto: Boolean = true,
     val qiyamMinute: Int = Qiyam.DEFAULT_MINUTE, // Minute of day, used only in manual mode
+    /** Morning / evening azkar reminders: automatic (minutes after Fajr / Asr) unless the user picks a time. */
+    val morningOn: Boolean = true,
+    val morningAuto: Boolean = true,
+    val morningAfter: Int = AzkarReminder.Kind.MORNING.defaultAfter,
+    val morningMinute: Int = AzkarReminder.Kind.MORNING.defaultMinute, // Minute of day, used only in manual mode
+    val eveningOn: Boolean = true,
+    val eveningAuto: Boolean = true,
+    val eveningAfter: Int = AzkarReminder.Kind.EVENING.defaultAfter,
+    val eveningMinute: Int = AzkarReminder.Kind.EVENING.defaultMinute,
     /** General choice for all prayers: only the opening takbir instead of the full adhan. Each prayer can be an exception. */
     val takbirAll: Boolean = false,
     /** Stop time (ms) of the takbir-only reminder for the prayers that follow a takbir-only general choice (0 = automatic: the known end of each sound). */
@@ -145,6 +154,14 @@ class Store(context: Context) {
         val qiyamOn = booleanPreferencesKey("qiyam_on")
         val qiyamAuto = booleanPreferencesKey("qiyam_auto")
         val qiyamMinute = intPreferencesKey("qiyam_minute")
+        val morningOn = booleanPreferencesKey("azkar_morning_on")
+        val morningAuto = booleanPreferencesKey("azkar_morning_auto")
+        val morningAfter = intPreferencesKey("azkar_morning_after")
+        val morningMinute = intPreferencesKey("azkar_morning_minute")
+        val eveningOn = booleanPreferencesKey("azkar_evening_on")
+        val eveningAuto = booleanPreferencesKey("azkar_evening_auto")
+        val eveningAfter = intPreferencesKey("azkar_evening_after")
+        val eveningMinute = intPreferencesKey("azkar_evening_minute")
         fun on(p: Prayer) = booleanPreferencesKey("${p.name}_on") // Legacy: before the alert mode was added
         fun mode(p: Prayer) = stringPreferencesKey("${p.name}_mode")
         fun off(p: Prayer) = intPreferencesKey("${p.name}_off")
@@ -216,6 +233,14 @@ class Store(context: Context) {
             qiyamOn = p[K.qiyamOn] ?: d.qiyamOn,
             qiyamAuto = p[K.qiyamAuto] ?: d.qiyamAuto,
             qiyamMinute = (p[K.qiyamMinute] ?: d.qiyamMinute).coerceIn(0, 24 * 60 - 1),
+            morningOn = p[K.morningOn] ?: d.morningOn,
+            morningAuto = p[K.morningAuto] ?: d.morningAuto,
+            morningAfter = AzkarReminder.clampAfter(p[K.morningAfter] ?: d.morningAfter),
+            morningMinute = (p[K.morningMinute] ?: d.morningMinute).coerceIn(0, 24 * 60 - 1),
+            eveningOn = p[K.eveningOn] ?: d.eveningOn,
+            eveningAuto = p[K.eveningAuto] ?: d.eveningAuto,
+            eveningAfter = AzkarReminder.clampAfter(p[K.eveningAfter] ?: d.eveningAfter),
+            eveningMinute = (p[K.eveningMinute] ?: d.eveningMinute).coerceIn(0, 24 * 60 - 1),
             takbirAll = p[K.takbirAll] ?: d.takbirAll,
             takbirMs = p[K.takbirMs] ?: d.takbirMs
         )

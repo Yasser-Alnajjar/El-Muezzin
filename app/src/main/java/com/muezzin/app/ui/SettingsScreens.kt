@@ -480,6 +480,9 @@ fun RemindersPage(s: AppSettings, store: Store, back: () -> Unit, open: (Page) -
             }
         }
 
+        AzkarReminderPanel(s, store, AzkarReminder.Kind.MORNING)
+        AzkarReminderPanel(s, store, AzkarReminder.Kind.EVENING)
+
         Panel(gap = 4.dp) {
             SectionLabel("تذكير قبل الأذان")
             Prayer.values().forEach { p ->
@@ -532,6 +535,63 @@ fun RemindersPage(s: AppSettings, store: Store, back: () -> Unit, open: (Page) -
                 }) { Text("حفظ") }
             },
             dismissButton = { TextButton(onClick = { qiyamTime = false }) { Text("إلغاء") } }
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun AzkarReminderPanel(s: AppSettings, store: Store, k: AzkarReminder.Kind) {
+    val scope = rememberCoroutineScope()
+    var pick by remember { mutableStateOf(false) }
+    val morning = k == AzkarReminder.Kind.MORNING
+    val c = AzkarReminder.cfg(s, k)
+    val keyOn = if (morning) Store.K.morningOn else Store.K.eveningOn
+    val keyAuto = if (morning) Store.K.morningAuto else Store.K.eveningAuto
+    val keyAfter = if (morning) Store.K.morningAfter else Store.K.eveningAfter
+    val keyMinute = if (morning) Store.K.morningMinute else Store.K.eveningMinute
+    val prayerAr = k.prayer.ar
+    val next = remember(s) { AzkarReminder.next(s, k) }
+
+    Panel(padding = PaddingValues(horizontal = 16.dp, vertical = 10.dp), gap = 0.dp) {
+        SectionLabel(k.ar)
+        ToggleRow("تذكير ${k.ar}",
+            if (!c.on) "متوقف"
+            else if (c.auto) "تلقائي: ${if (c.after == 0) "مع" else "بعد"} $prayerAr${if (c.after == 0) "" else " بـ ${Fmt.ar(c.after)} دقيقة"}، التذكير القادم ${Fmt.time(next!!)}"
+            else "يدوي: كل يوم الساعة ${Fmt.minuteOfDay(c.minute)}",
+            c.on) { scope.launch { store.set(keyOn, it) } }
+        if (c.on) {
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(bottom = 8.dp)) {
+                Chip("تلقائي (بعد $prayerAr)", c.auto, Modifier.weight(1f)) { scope.launch { store.set(keyAuto, true) } }
+                Chip("وقت أختاره", !c.auto, Modifier.weight(1f)) { scope.launch { store.set(keyAuto, false) } }
+            }
+            if (c.auto) {
+                Text("المدة بعد أذان $prayerAr، ويتحسب الوقت كل يوم في مدينتك", fontSize = 12.sp, color = P.muted,
+                    modifier = Modifier.padding(bottom = 6.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(bottom = 8.dp)) {
+                    AzkarReminder.AFTER_PRESETS.forEach { m ->
+                        Chip(if (m == 0) "مع الأذان" else Fmt.ar("$m د"), c.after == m, Modifier.weight(1f)) {
+                            scope.launch { store.set(keyAfter, m) }
+                        }
+                    }
+                }
+            } else TextButton(onClick = { pick = true }) { Text("تغيير الوقت", color = P.accentText) }
+        }
+    }
+
+    if (pick) {
+        val state = rememberTimePickerState(c.minute / 60, c.minute % 60, false)
+        AlertDialog(
+            onDismissRequest = { pick = false },
+            title = { Text("وقت تذكير ${k.ar}") },
+            text = { TimePicker(state) },
+            confirmButton = {
+                TextButton(onClick = {
+                    scope.launch { store.set(keyMinute, state.hour * 60 + state.minute) }
+                    pick = false
+                }) { Text("حفظ") }
+            },
+            dismissButton = { TextButton(onClick = { pick = false }) { Text("إلغاء") } }
         )
     }
 }

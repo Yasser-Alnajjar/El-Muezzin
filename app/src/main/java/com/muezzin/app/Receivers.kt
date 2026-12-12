@@ -97,6 +97,8 @@ class AlarmReceiver : BroadcastReceiver() {
                     if (Ramadan.isRamadan(PrayerCalc.dateOf(fajr), s)) Notifier.suhoor(ctx, fajr)
                 }
                 Scheduler.KIND_QIYAM -> if (s.qiyamOn) Notifier.qiyam(ctx)
+                Scheduler.KIND_AZKAR_MORNING -> if (s.morningOn) Notifier.azkar(ctx, AzkarReminder.Kind.MORNING)
+                Scheduler.KIND_AZKAR_EVENING -> if (s.eveningOn) Notifier.azkar(ctx, AzkarReminder.Kind.EVENING)
             }
             Scheduler.scheduleAll(ctx, s)
         }

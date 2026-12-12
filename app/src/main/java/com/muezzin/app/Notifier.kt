@@ -43,6 +43,8 @@ object Notifier {
     const val ID_KAHF = 301
     const val ID_SUHOOR = 302
     const val ID_QIYAM = 304
+    const val ID_AZKAR_MORNING = 305
+    const val ID_AZKAR_EVENING = 306
 
     private const val ACCENT = 0xFF6D4DF6.toInt()
     private val VIBRATION = longArrayOf(0, 600, 300, 600, 300, 600)
@@ -108,6 +110,13 @@ object Notifier {
     private fun openApp(ctx: Context) = PendingIntent.getActivity(
         ctx, 0, Intent(ctx, LauncherIcon.activityClass(ctx)), PendingIntent.FLAG_IMMUTABLE
     )
+
+    /** Opens the app straight on one azkar category (its reader), e.g. "morning". */
+    private fun openAzkar(ctx: Context, catId: String, code: Int) = PendingIntent.getActivity(
+        ctx, code, Intent(ctx, LauncherIcon.activityClass(ctx)).putExtra(EXTRA_OPEN_AZKAR, catId), PendingIntent.FLAG_IMMUTABLE
+    )
+
+    const val EXTRA_OPEN_AZKAR = "open_azkar"
 
     private fun base(ctx: Context, ch: String) = NotificationCompat.Builder(ctx, ch)
         .setSmallIcon(R.drawable.ic_notif)
@@ -287,6 +296,21 @@ object Notifier {
             .setTimeoutAfter(3 * 60 * 60_000L)
             .build()
     )
+
+    fun azkar(ctx: Context, k: AzkarReminder.Kind) {
+        val morning = k == AzkarReminder.Kind.MORNING
+        post(
+            ctx, if (morning) ID_AZKAR_MORNING else ID_AZKAR_EVENING,
+            base(ctx, CH_REMINDER)
+                .setContentTitle(k.ar)
+                .setContentText(if (morning) "ابدأ يومك بذكر الله: حان وقت أذكار الصباح" else "اختم يومك بذكر الله: حان وقت أذكار المساء")
+                .setCategory(NotificationCompat.CATEGORY_REMINDER)
+                .setContentIntent(openAzkar(ctx, if (morning) "morning" else "evening", if (morning) 430 else 431))
+                .setAutoCancel(true)
+                .setTimeoutAfter(3 * 60 * 60_000L)
+                .build()
+        )
+    }
 
     /** Pinned bar: next prayer with a countdown that runs without updates, and today's times when expanded. */
     fun updateBar(ctx: Context, s: AppSettings) {

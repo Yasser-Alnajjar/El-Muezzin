@@ -23,6 +23,8 @@ object Scheduler {
     const val KIND_SUHOOR = 4
     const val KIND_REFRESH = 5
     const val KIND_QIYAM = 6
+    const val KIND_AZKAR_MORNING = 7
+    const val KIND_AZKAR_EVENING = 8
 
     private const val RC_FRIDAY = 20
     private const val RC_KAHF = 21
@@ -30,6 +32,8 @@ object Scheduler {
     private const val RC_REFRESH = 23
     const val RC_KAHF_SNOOZE = 24
     private const val RC_QIYAM = 25
+    private const val RC_AZKAR_MORNING = 26
+    private const val RC_AZKAR_EVENING = 27
 
     fun intent(ctx: Context, kind: Int, p: Prayer? = null, at: Long = 0L) =
         Intent(ctx, AlarmReceiver::class.java).putExtra(EXTRA_KIND, kind).apply {
@@ -130,6 +134,15 @@ object Scheduler {
         val qiyamPi = pi(ctx, RC_QIYAM, KIND_QIYAM)
         am.cancel(qiyamPi)
         if (s.qiyamOn) Qiyam.next(s, now).let { exact(ctx, it, pi(ctx, RC_QIYAM, KIND_QIYAM, at = it)) }
+
+        // Morning / evening azkar: recomputed on every call, so the automatic time follows Fajr and Asr.
+        for ((k, rc, kind) in listOf(
+            Triple(AzkarReminder.Kind.MORNING, RC_AZKAR_MORNING, KIND_AZKAR_MORNING),
+            Triple(AzkarReminder.Kind.EVENING, RC_AZKAR_EVENING, KIND_AZKAR_EVENING)
+        )) {
+            am.cancel(pi(ctx, rc, kind))
+            AzkarReminder.next(s, k, now)?.let { exact(ctx, it, pi(ctx, rc, kind, at = it)) }
+        }
 
         // Refresh the date in the bar and widgets after midnight
         val refreshPi = pi(ctx, RC_REFRESH, KIND_REFRESH)
