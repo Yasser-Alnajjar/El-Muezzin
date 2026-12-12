@@ -110,6 +110,8 @@ data class AppSettings(
     val eveningAuto: Boolean = true,
     val eveningAfter: Int = AzkarReminder.Kind.EVENING.defaultAfter,
     val eveningMinute: Int = AzkarReminder.Kind.EVENING.defaultMinute,
+    /** Hourly reminder to send blessings on the Prophet ﷺ (a quiet notification on the hour). Off by default. */
+    val salawatOn: Boolean = false,
     /** General choice for all prayers: only the opening takbir instead of the full adhan. Each prayer can be an exception. */
     val takbirAll: Boolean = false,
     /** Stop time (ms) of the takbir-only reminder for the prayers that follow a takbir-only general choice (0 = automatic: the known end of each sound). */
@@ -162,6 +164,7 @@ class Store(context: Context) {
         val eveningAuto = booleanPreferencesKey("azkar_evening_auto")
         val eveningAfter = intPreferencesKey("azkar_evening_after")
         val eveningMinute = intPreferencesKey("azkar_evening_minute")
+        val salawatOn = booleanPreferencesKey("salawat_on")
         fun on(p: Prayer) = booleanPreferencesKey("${p.name}_on") // Legacy: before the alert mode was added
         fun mode(p: Prayer) = stringPreferencesKey("${p.name}_mode")
         fun off(p: Prayer) = intPreferencesKey("${p.name}_off")
@@ -241,6 +244,7 @@ class Store(context: Context) {
             eveningAuto = p[K.eveningAuto] ?: d.eveningAuto,
             eveningAfter = AzkarReminder.clampAfter(p[K.eveningAfter] ?: d.eveningAfter),
             eveningMinute = (p[K.eveningMinute] ?: d.eveningMinute).coerceIn(0, 24 * 60 - 1),
+            salawatOn = p[K.salawatOn] ?: d.salawatOn,
             takbirAll = p[K.takbirAll] ?: d.takbirAll,
             takbirMs = p[K.takbirMs] ?: d.takbirMs
         )

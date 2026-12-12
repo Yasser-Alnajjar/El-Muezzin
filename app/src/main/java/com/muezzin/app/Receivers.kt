@@ -99,6 +99,7 @@ class AlarmReceiver : BroadcastReceiver() {
                 Scheduler.KIND_QIYAM -> if (s.qiyamOn) Notifier.qiyam(ctx)
                 Scheduler.KIND_AZKAR_MORNING -> if (s.morningOn) Notifier.azkar(ctx, AzkarReminder.Kind.MORNING)
                 Scheduler.KIND_AZKAR_EVENING -> if (s.eveningOn) Notifier.azkar(ctx, AzkarReminder.Kind.EVENING)
+                Scheduler.KIND_SALAWAT -> if (s.salawatOn) Notifier.salawat(ctx)
             }
             Scheduler.scheduleAll(ctx, s)
         }
@@ -122,6 +123,6 @@ class BootReceiver : BroadcastReceiver() {
     override fun onReceive(ctx: Context, intent: Intent) {
         Health.onReset(ctx)
         Quiet.onBoot(ctx)
-        async(ctx) { Scheduler.scheduleAll(ctx, it) }
+        async(ctx) { Scheduler.scheduleAll(ctx, it); WirdRepository.of(ctx).syncAll() }
     }
 }

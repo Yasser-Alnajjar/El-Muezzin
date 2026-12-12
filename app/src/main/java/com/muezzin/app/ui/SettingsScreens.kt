@@ -480,6 +480,14 @@ fun RemindersPage(s: AppSettings, store: Store, back: () -> Unit, open: (Page) -
             }
         }
 
+        Panel(padding = PaddingValues(horizontal = 16.dp, vertical = 10.dp), gap = 0.dp) {
+            SectionLabel("الصلاة على النبي ﷺ")
+            ToggleRow(
+                "تذكير كل ساعة", if (s.salawatOn) "إشعار هادئ بلا صوت كل ساعة: اللهم صل وسلم على نبينا محمد" else "متوقف",
+                s.salawatOn
+            ) { scope.launch { store.set(Store.K.salawatOn, it) } }
+        }
+
         AzkarReminderPanel(s, store, AzkarReminder.Kind.MORNING)
         AzkarReminderPanel(s, store, AzkarReminder.Kind.EVENING)
 

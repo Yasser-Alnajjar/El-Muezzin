@@ -149,6 +149,7 @@
             android:foregroundServiceType="shortService" />
 
         <receiver android:name=".AlarmReceiver" android:exported="false" />
+        <receiver android:name=".WirdAlarmReceiver" android:exported="false" />
 
         <receiver android:name=".NextWidget" android:exported="false" android:label="الصلاة القادمة">
             <intent-filter>

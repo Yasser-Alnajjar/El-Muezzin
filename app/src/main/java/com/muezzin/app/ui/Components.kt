@@ -152,18 +152,18 @@ fun Stepper(
     }
     if (typing && input != null) NumberDialog(
         title = label, unit = input.unit, initial = input.current, min = input.min, max = input.max,
-        onSave = { input.onSet(it); typing = false }, onDismiss = { typing = false }
+        onSave = { input.onSet(it); typing = false }, onDismiss = { typing = false }, maxDigits = input.maxDigits
     )
 }
 
 /** What a stepper needs to accept a typed number: the current value, its allowed range, and what to do with the new value. */
-class StepperInput(val unit: String, val current: Int, val min: Int, val max: Int, val onSet: (Int) -> Unit)
+class StepperInput(val unit: String, val current: Int, val min: Int, val max: Int, val maxDigits: Int = 3, val onSet: (Int) -> Unit)
 
 /** Type an exact whole number (with a sign) instead of tapping + and − many times. */
 @Composable
 fun NumberDialog(
     title: String, unit: String, initial: Int, min: Int, max: Int,
-    onSave: (Int) -> Unit, onDismiss: () -> Unit
+    onSave: (Int) -> Unit, onDismiss: () -> Unit, maxDigits: Int = 3
 ) {
     var text by remember { mutableStateOf(Fmt.ar(kotlin.math.abs(initial))) }
     var negative by remember { mutableStateOf(initial < 0) }
@@ -182,7 +182,7 @@ fun NumberDialog(
                     negative = it == 1
                 }
                 OutlinedTextField(
-                    value = text, onValueChange = { text = it.filter { c -> c in '0'..'9' || c in '٠'..'٩' }.take(3) },
+                    value = text, onValueChange = { text = it.filter { c -> c in '0'..'9' || c in '٠'..'٩' }.take(maxDigits) },
                     label = { Text(unit) }, singleLine = true, isError = !valid,
                     keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
                         keyboardType = androidx.compose.ui.text.input.KeyboardType.Number

@@ -25,6 +25,7 @@ object Scheduler {
     const val KIND_QIYAM = 6
     const val KIND_AZKAR_MORNING = 7
     const val KIND_AZKAR_EVENING = 8
+    const val KIND_SALAWAT = 9
 
     private const val RC_FRIDAY = 20
     private const val RC_KAHF = 21
@@ -34,6 +35,7 @@ object Scheduler {
     private const val RC_QIYAM = 25
     private const val RC_AZKAR_MORNING = 26
     private const val RC_AZKAR_EVENING = 27
+    private const val RC_SALAWAT = 28
 
     fun intent(ctx: Context, kind: Int, p: Prayer? = null, at: Long = 0L) =
         Intent(ctx, AlarmReceiver::class.java).putExtra(EXTRA_KIND, kind).apply {
@@ -143,6 +145,11 @@ object Scheduler {
             am.cancel(pi(ctx, rc, kind))
             AzkarReminder.next(s, k, now)?.let { exact(ctx, it, pi(ctx, rc, kind, at = it)) }
         }
+
+        // Blessings on the Prophet ﷺ every hour: one request code, so each new time replaces the old alarm
+        val salawatPi = pi(ctx, RC_SALAWAT, KIND_SALAWAT)
+        am.cancel(salawatPi)
+        if (s.salawatOn) Salawat.next(now).let { exact(ctx, it, pi(ctx, RC_SALAWAT, KIND_SALAWAT, at = it)) }
 
         // Refresh the date in the bar and widgets after midnight
         val refreshPi = pi(ctx, RC_REFRESH, KIND_REFRESH)

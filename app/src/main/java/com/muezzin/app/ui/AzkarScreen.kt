@@ -41,6 +41,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 private fun iconFor(id: String): ImageVector = when (id) {
+    "salawat" -> Icons.Filled.Favorite
     "morning" -> Icons.Filled.WbSunny
     "evening" -> Icons.Filled.WbTwilight
     "sleep" -> Icons.Filled.Bedtime
@@ -54,7 +55,7 @@ private fun iconFor(id: String): ImageVector = when (id) {
 
 /** The Reading page: two separate options, the Quran and the azkar. Each opens its own list, search and reader. */
 @Composable
-fun ReadingHome(store: Store, onQuran: () -> Unit, onAzkar: () -> Unit) {
+fun ReadingHome(store: Store, onQuran: () -> Unit, onAzkar: () -> Unit, onWird: () -> Unit) {
     val counts by store.azkarCounts.collectAsState(initial = emptyMap())
     val last by store.quranLast.collectAsState(initial = null)
     val total = Azkar.all.sumOf { it.items.size }
@@ -71,6 +72,7 @@ fun ReadingHome(store: Store, onQuran: () -> Unit, onAzkar: () -> Unit) {
                 Icons.Filled.WbSunny, "الأذكار",
                 if (done > 0) "أتممت ${Fmt.ar(done)} من ${Fmt.ar(total)} اليوم" else "الصباح والمساء والصلاة وغيرها، مع البحث والمشاركة", true, onClick = onAzkar
             )
+            NavRow(Icons.Filled.Checklist, "أورادي", "وردك اليومي من القرآن والأذكار، مع التذكير والتقدم", true, onClick = onWird)
         }
     }
 }

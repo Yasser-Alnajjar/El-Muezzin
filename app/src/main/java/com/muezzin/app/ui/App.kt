@@ -33,6 +33,7 @@ import com.muezzin.app.Scheduler
 import com.muezzin.app.Updater
 import com.muezzin.app.Store
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 enum class Tab(val label: String) { TIMES("المواقيت"), AZKAR("القراءة"), QIBLA("القبلة"), CALENDAR("التقويم"), SETTINGS("الإعدادات") }
 
@@ -65,6 +66,8 @@ fun App(store: Store, s: AppSettings, openAzkar: String? = null) {
     LaunchedEffect(Unit) { Updater.start(ctx) }
     // Any settings change reschedules and refreshes the pinned bar and widgets
     LaunchedEffect(s) { Scheduler.scheduleAll(ctx, s) }
+    // Wird reminders: make sure every wird has its next alarms (they are also restored after boot and app updates)
+    LaunchedEffect(Unit) { withContext(kotlinx.coroutines.Dispatchers.IO) { runCatching { com.muezzin.app.WirdRepository.of(ctx).syncAll() } } }
 
     // Back button: goes back one step inside sub-pages. On any main tab it shows a "press twice to exit" hint.
     // Two presses in a row (within two seconds) anywhere exit the app.
@@ -75,6 +78,8 @@ fun App(store: Store, s: AppSettings, openAzkar: String? = null) {
         if (now - lastBack < 2000) { (ctx as? android.app.Activity)?.finish(); return@BackHandler }
         lastBack = now
         when {
+            azkarCat == "wird" -> azkarCat = null
+            azkarCat?.startsWith("wird:") == true || azkarCat?.startsWith("wq:") == true || azkarCat?.startsWith("wz:") == true -> azkarCat = "wird"
             azkarCat?.startsWith("quran:") == true || azkarCat?.startsWith("qb:") == true || azkarCat == "qsearch" -> azkarCat = "quran"
             azkarCat?.startsWith("sq:") == true -> azkarCat = "qsearch"
             azkarCat?.startsWith("sz:") == true -> azkarCat = "asearch"
@@ -95,7 +100,7 @@ fun App(store: Store, s: AppSettings, openAzkar: String? = null) {
     val resume = rememberResumeTick()
     val issues = remember(resume, s) { Health.blocking(ctx) }
     val back: () -> Unit = { pageStack = pageStack.copyOf(maxOf(pageStack.size - 1, 0)) }
-    val showNav = (page == null && (azkarCat == null || azkarCat == "quran" || azkarCat == "azkar")) || page == Page.RAMADAN
+    val showNav = (page == null && (azkarCat == null || azkarCat == "quran" || azkarCat == "azkar" || azkarCat == "wird")) || page == Page.RAMADAN
 
     Scaffold(
         containerColor = P.bg,
@@ -157,11 +162,26 @@ fun App(store: Store, s: AppSettings, openAzkar: String? = null) {
                     Tab.TIMES -> TimesScreen(s, store, open)
                     Tab.AZKAR -> azkarCat.let { c ->
                         when {
-                            c == null -> ReadingHome(store, onQuran = { azkarCat = "quran" }, onAzkar = { azkarCat = "azkar" })
+                            c == null -> ReadingHome(store, onQuran = { azkarCat = "quran" }, onAzkar = { azkarCat = "azkar" }, onWird = { azkarCat = "wird" })
                             c == "quran" -> QuranHome(
                                 store, quranTab, { quranTab = it }, onSearch = { azkarCat = "qsearch" },
                                 onOpen = { azkarCat = "quran:$it" }, onOpenPage = { sn, an -> azkarCat = "qb:$sn:$an" }
                             )
+                            c == "wird" -> WirdHome(
+                                onNew = { azkarCat = "wird:new" }, onEdit = { azkarCat = "wird:edit:$it" },
+                                onQuran = { r -> azkarCat = "wq:${r.surah}:${r.ayah}" }, onDhikr = { azkarCat = "wz:$it" }
+                            )
+                            c == "wird:new" -> WirdForm(null) { azkarCat = "wird" }
+                            c.startsWith("wird:edit:") -> key(c) { WirdForm(c.removePrefix("wird:edit:").toLong()) { azkarCat = "wird" } }
+                            // Opened from a wird: the same readers, but "back" returns to the wird list (the reader never records progress)
+                            c.startsWith("wq:") -> {
+                                val (n, a) = c.removePrefix("wq:").split(":").map { it.toInt() }
+                                key(c) { QuranReader(n, store, s.fontScale, incoming = quranSel, onSelection = { quranSel = it }, onOpen = { azkarCat = "quran:$it" }, startAt = a, back = { azkarCat = "wird" }) }
+                            }
+                            c.startsWith("wz:") -> {
+                                val (id, i) = c.removePrefix("wz:").split(":")
+                                key(c) { AzkarReader(id, store, s.fontScale, startAt = i.toInt()) { azkarCat = "wird" } }
+                            }
                             c == "azkar" -> AzkarList(store, onSearch = { azkarCat = "asearch" }) { azkarCat = it }
                             c == "qsearch" -> QuranSearchScreen(
                                 quranQuery, { quranQuery = it },

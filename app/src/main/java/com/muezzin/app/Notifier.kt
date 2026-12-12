@@ -21,6 +21,8 @@ object Notifier {
     const val CH_VIBRATE = "prayer_vibrate"
     const val CH_SILENT = "prayer_silent"
     const val CH_REMINDER = "reminder"
+    /** The hourly blessing on the Prophet ﷺ: low importance, so no sound and no pop-up, even at night. */
+    const val CH_SALAWAT = "salawat"
     /**
      * Fixed rule: the channel sound is stored by name (raw/reminder_soon), not by resource id, because the id changes with every build.
      * A channel can't be modified after creation (and recreating it with the same ID restores the old settings), so the ID is derived from its settings:
@@ -45,6 +47,7 @@ object Notifier {
     const val ID_QIYAM = 304
     const val ID_AZKAR_MORNING = 305
     const val ID_AZKAR_EVENING = 306
+    const val ID_SALAWAT = 307
 
     private const val ACCENT = 0xFF6D4DF6.toInt()
     private val VIBRATION = longArrayOf(0, 600, 300, 600, 300, 600)
@@ -85,6 +88,9 @@ object Notifier {
                     setSound(null, null); enableVibration(false)
                 },
                 NotificationChannel(CH_REMINDER, "التذكيرات", NotificationManager.IMPORTANCE_DEFAULT),
+                NotificationChannel(CH_SALAWAT, "الصلاة على النبي ﷺ (كل ساعة)", NotificationManager.IMPORTANCE_LOW).apply {
+                    setSound(null, null); enableVibration(false)
+                },
                 NotificationChannel(CH_PRAYER_REMINDER, "اقترب موعد الأذان", NotificationManager.IMPORTANCE_HIGH).apply {
                     setSound(
                         reminderSoundUri(ctx),
@@ -294,6 +300,38 @@ object Notifier {
             .setCategory(NotificationCompat.CATEGORY_REMINDER)
             .setAutoCancel(true)
             .setTimeoutAfter(3 * 60 * 60_000L)
+            .build()
+    )
+
+    /** Wird reminder: one notification per wird (a later reminder replaces the earlier), opening the app on the wird list. */
+    fun wird(ctx: Context, wirdId: Long, title: String, text: String) = post(
+        ctx, wirdNotifId(wirdId),
+        base(ctx, CH_REMINDER)
+            .setContentTitle(title)
+            .setContentText(text)
+            .setCategory(NotificationCompat.CATEGORY_REMINDER)
+            .setContentIntent(openAzkar(ctx, "wird", 440))
+            .setAutoCancel(true)
+            .setTimeoutAfter(3 * 60 * 60_000L)
+            .build()
+    )
+
+    fun cancelWird(ctx: Context, wirdId: Long) {
+        runCatching { ctx.getSystemService(NotificationManager::class.java).cancel(wirdNotifId(wirdId)) }
+    }
+
+    private const val ID_WIRD_BASE = 10_000
+    private fun wirdNotifId(wirdId: Long) = ID_WIRD_BASE + (wirdId % 1_000_000).toInt()
+
+    /** Hourly blessing on the Prophet ﷺ; each one replaces the previous (same id) and goes away by itself after an hour. */
+    fun salawat(ctx: Context) = post(
+        ctx, ID_SALAWAT,
+        base(ctx, CH_SALAWAT)
+            .setContentTitle("صلِّ على النبي ﷺ")
+            .setContentText(Salawat.TEXT)
+            .setCategory(NotificationCompat.CATEGORY_REMINDER)
+            .setAutoCancel(true)
+            .setTimeoutAfter(60 * 60_000L)
             .build()
     )
 
