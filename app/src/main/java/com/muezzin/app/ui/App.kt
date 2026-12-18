@@ -50,6 +50,8 @@ fun App(store: Store, s: AppSettings, openAzkar: String? = null) {
     var azkarCat by rememberSaveable { mutableStateOf<String?>(openAzkar) }
     // The two searches keep their own text, so it is still there after opening a result and coming back
     var quranQuery by rememberSaveable { mutableStateOf("") }
+    var quranFilterSurah by rememberSaveable { mutableStateOf(0) }
+    var quranFilterJuz by rememberSaveable { mutableStateOf(0) }
     var azkarQuery by rememberSaveable { mutableStateOf("") }
     // The ayahs selected for copy/share. Lives here, not in the reader, so it survives moving to another surah.
     var quranSel by remember { mutableStateOf<QuranSelection?>(null) }
@@ -185,6 +187,8 @@ fun App(store: Store, s: AppSettings, openAzkar: String? = null) {
                             c == "azkar" -> AzkarList(store, onSearch = { azkarCat = "asearch" }) { azkarCat = it }
                             c == "qsearch" -> QuranSearchScreen(
                                 quranQuery, { quranQuery = it },
+                                filter = com.muezzin.app.QuranSearch.Filter(quranFilterSurah, quranFilterJuz),
+                                onFilter = { quranFilterSurah = it.surah; quranFilterJuz = it.juz },
                                 onOpen = { sn, an -> scope.launch { store.setQuranLast(sn, an); azkarCat = "sq:$sn" } },
                                 back = { azkarCat = "quran" }
                             )
