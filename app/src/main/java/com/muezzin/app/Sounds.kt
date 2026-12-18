@@ -13,6 +13,13 @@ object Sounds {
     private val exts = listOf("mp3", "ogg", "m4a", "wav")
     /** Default sound: the built-in Minshawi adhan. */
     const val DEFAULT = "builtin:اذان_المنشاوي.mp3"
+    /** Fajr has its own adhan (different from the rest of the day). They live in assets/adhan/fajr, so only Fajr offers them. */
+    const val FAJR_DEFAULT = "builtin:fajr/اذان_الفجر_عبد_الباسط.mp3"
+    const val FAJR_MADINA = "builtin:fajr/اذان_الفجر_المدينة_المنورة.mp3"
+    val FAJR = listOf(
+        SoundItem(FAJR_DEFAULT, "أذان الفجر - عبد الباسط عبد الصمد", false),
+        SoundItem(FAJR_MADINA, "أذان الفجر - المدينة المنورة", false)
+    )
     /** System notification tone (fallback if the adhan file is missing). */
     const val SYSTEM = "system"
     private const val SYSTEM_NAME = "نغمة تنبيه النظام"
@@ -55,7 +62,7 @@ object Sounds {
     fun all(ctx: Context): List<SoundItem> =
         builtin(ctx) + custom(ctx) + SoundItem(SYSTEM, SYSTEM_NAME, false)
 
-    fun nameOf(ctx: Context, id: String) = all(ctx).firstOrNull { it.id == id }?.name ?: SYSTEM_NAME
+    fun nameOf(ctx: Context, id: String) = (all(ctx) + FAJR).firstOrNull { it.id == id }?.name ?: SYSTEM_NAME
 
     /** Copies the chosen sound file into the app so it stays available even if the original is deleted. */
     fun add(ctx: Context, uri: Uri): Boolean = runCatching {

@@ -21,7 +21,36 @@ class MuezzinChoiceTest {
     @Test fun freshInstallEveryPrayerFollowsTheDefault() {
         val r = read(fresh())
         assertEquals(Sounds.DEFAULT, r.default)
-        Prayer.values().forEach { assertEquals(Sounds.DEFAULT, r.soundOf(it)); assertFalse(r.isOwn(it)) }
+        (Prayer.values().toList() - Prayer.FAJR).forEach { assertEquals(Sounds.DEFAULT, r.soundOf(it)); assertFalse(r.isOwn(it)) }
+        assertEquals(Sounds.FAJR_DEFAULT, r.soundOf(Prayer.FAJR)); assertFalse(r.isOwn(Prayer.FAJR))
+    }
+
+    @Test fun fajrDefaultsToItsOwnAdhanAndIgnoresTheDefaultMuezzin() {
+        val p = fresh()
+        MuezzinChoice.setDefault(p, makka)
+        val r = read(p)
+        assertEquals(Sounds.FAJR_DEFAULT, r.soundOf(Prayer.FAJR))
+        assertFalse(r.isOwn(Prayer.FAJR))
+        (fard - Prayer.FAJR).forEach { assertEquals(makka, r.soundOf(it)) }
+    }
+
+    @Test fun fajrCanChooseTheMadinaAdhanAndGoBack() {
+        val p = fresh()
+        MuezzinChoice.setOwn(p, Prayer.FAJR, Sounds.FAJR_MADINA)
+        assertEquals(Sounds.FAJR_MADINA, read(p).soundOf(Prayer.FAJR))
+        assertTrue(read(p).isOwn(Prayer.FAJR))
+        MuezzinChoice.setDefault(p, mine)
+        assertEquals(Sounds.FAJR_MADINA, read(p).soundOf(Prayer.FAJR)) // a new default Muezzin does not touch it
+        MuezzinChoice.clearOwn(p, Prayer.FAJR)
+        assertEquals(Sounds.FAJR_DEFAULT, read(p).soundOf(Prayer.FAJR))
+    }
+
+    @Test fun fajrAdhansAreOfferedOnlyToFajr() {
+        assertEquals(listOf(Sounds.FAJR_DEFAULT, Sounds.FAJR_MADINA), Sounds.FAJR.map { it.id })
+        val dir = java.io.File("src/main/assets/adhan")
+        Sounds.FAJR.forEach { assertTrue(it.id, java.io.File(dir, it.id.removePrefix("builtin:")).isFile) }
+        // the general list only reads files directly inside adhan/, so the fajr folder never shows up there
+        assertTrue(dir.listFiles()!!.filter { it.isFile }.none { "الفجر" in it.name })
     }
 
     @Test fun initialDefaultSelectionAppliesToAllFivePrayers() {
@@ -29,7 +58,8 @@ class MuezzinChoiceTest {
         MuezzinChoice.setDefault(p, basit)
         val r = read(p)
         assertEquals(basit, r.default)
-        fard.forEach { assertEquals(basit, r.soundOf(it)); assertFalse(r.isOwn(it)) }
+        (fard - Prayer.FAJR).forEach { assertEquals(basit, r.soundOf(it)); assertFalse(r.isOwn(it)) }
+        assertEquals(Sounds.FAJR_DEFAULT, r.soundOf(Prayer.FAJR))
     }
 
     @Test fun changingTheDefaultKeepsOwnChoices() {
@@ -125,7 +155,7 @@ class MuezzinChoiceTest {
         MuezzinChoice.setDefault(p, basit)
         MuezzinChoice.setOwn(p, Prayer.FAJR, mine)
         MuezzinChoice.forget(p, mine)
-        assertEquals(basit, read(p).soundOf(Prayer.FAJR))
+        assertEquals(Sounds.FAJR_DEFAULT, read(p).soundOf(Prayer.FAJR))
         assertFalse(read(p).isOwn(Prayer.FAJR))
 
         MuezzinChoice.setDefault(p, mine)

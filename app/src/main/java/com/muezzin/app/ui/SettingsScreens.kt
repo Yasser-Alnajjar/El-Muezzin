@@ -316,16 +316,28 @@ fun AdhanPage(s: AppSettings, store: Store, back: () -> Unit, open: (Page) -> Un
     }
     soundFor?.let { p ->
         val ps = s.prayers.getValue(p)
-        // The first choice ("" here) means: no own Muezzin, follow the default
-        val items = listOf("" to "الافتراضي (${Sounds.nameOf(ctx, s.sound)})") + Sounds.all(ctx).map { it.id to it.name }
-        PickerDialog("صوت أذان ${p.ar}", items, if (ps.soundOwn) ps.sound else "",
-            onPick = { id ->
-                previewer.stop()
-                scope.launch { if (id.isEmpty()) store.clearSound(p) else store.setSound(p, id) }
-                soundFor = null
-            },
-            onDismiss = { previewer.stop(); soundFor = null },
-            onPreview = { previewer.toggle(it.ifEmpty { s.sound }) })
+        if (p == Prayer.FAJR) {
+            // Fajr picks between its own two adhans; the first one is its default
+            PickerDialog("أذان الفجر", Sounds.FAJR.map { it.id to it.name }, ps.sound,
+                onPick = { id ->
+                    previewer.stop()
+                    scope.launch { if (id == Sounds.FAJR_DEFAULT) store.clearSound(p) else store.setSound(p, id) }
+                    soundFor = null
+                },
+                onDismiss = { previewer.stop(); soundFor = null },
+                onPreview = { previewer.toggle(it) })
+        } else {
+            // The first choice ("" here) means: no own Muezzin, follow the default
+            val items = listOf("" to "الافتراضي (${Sounds.nameOf(ctx, s.sound)})") + Sounds.all(ctx).map { it.id to it.name }
+            PickerDialog("صوت أذان ${p.ar}", items, if (ps.soundOwn) ps.sound else "",
+                onPick = { id ->
+                    previewer.stop()
+                    scope.launch { if (id.isEmpty()) store.clearSound(p) else store.setSound(p, id) }
+                    soundFor = null
+                },
+                onDismiss = { previewer.stop(); soundFor = null },
+                onPreview = { previewer.toggle(it.ifEmpty { s.sound }) })
+        }
     }
 }
 

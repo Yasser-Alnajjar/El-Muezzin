@@ -6,6 +6,7 @@ import com.muezzin.app.Store.K
 
 /**
  * The default Muezzin (adhan sound) for all prayers, and each prayer's own choice when it differs.
+ * Fajr is the exception: it has its own adhan, so with no choice of its own it plays [Sounds.FAJR_DEFAULT], not the default Muezzin.
  *
  * Storage: `snd_all` holds the default; `<PRAYER>_snd` holds a prayer's own choice (absent = follows the default).
  * Before `snd_all` existed every prayer stored its sound on its own, so a missing `snd_all` means the old layout,
@@ -13,7 +14,8 @@ import com.muezzin.app.Store.K
  */
 object MuezzinChoice {
     data class Resolved(val default: String, val own: Map<Prayer, String>) {
-        fun soundOf(p: Prayer): String = own[p] ?: default
+        /** Fajr's own choice, else its own default adhan ([Sounds.FAJR_DEFAULT]); every other prayer follows [default]. */
+        fun soundOf(p: Prayer): String = own[p] ?: if (p == Prayer.FAJR) Sounds.FAJR_DEFAULT else default
         fun isOwn(p: Prayer): Boolean = p in own
     }
 
